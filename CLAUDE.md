@@ -6,7 +6,7 @@
   `src/mini2sim/logs/schema.py`, `src/mini2sim/vv/*`) unless your task says so;
   if you think one is wrong, say so in your final report instead.
 - Only touch the directories owned by your work package, plus new test files
-  and new requirements appended to `requirements/requirements.yaml`.
+  and new requirements in your own file `requirements/<wp>.yaml` (e.g. `requirements/wp1.yaml`, same format); never edit another WP's file.
 - Every test that verifies a requirement gets `@pytest.mark.req("ID")`.
 - Before finishing: `pip install -e ".[dev]"`, `ruff check . && ruff format --check .`,
   `pytest -m "not slow"` must all pass.
