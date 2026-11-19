@@ -1,0 +1,10 @@
+name: cruise_legs_N
+description: FT-06, constant-speed out-and-back legs at four speeds in Normal mode with a steady 2 m/s wind from the west (drag / wind separation).
+seed: 4
+initial: {height: 30.0, soc: 0.95}
+wind:
+  - {type: constant, speed: 2.0, from_deg: 270}
+output_rate_hz: 10
+inputs:
+  - {do: hold, dur: 10.0, kind: hover, mode: N}
+  - {do: legs, amps: [0.25, 0.5, 0.75, 1.0], dur: 14.0, rest: 8.0, turn_rest: 6.0}

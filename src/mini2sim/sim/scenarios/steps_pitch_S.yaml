@@ -1,0 +1,9 @@
+name: steps_pitch_S
+description: FT-02 in Sport mode (0.5 and 1.0), calm air, 30 m.
+seed: 3
+initial: {height: 30.0, soc: 0.95}
+output_rate_hz: 10
+inputs:
+  - {do: hold, dur: 10.0, kind: hover, mode: S}
+  - {do: step, axis: rc_pitch, amps: [0.5, 1.0], both_signs: true, dur: 4.0, rest: 8.0}
+  - {do: hold, dur: 2.0, kind: rest}
