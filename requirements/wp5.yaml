@@ -1,0 +1,27 @@
+# Work package 5 (system identification): requirements beyond the ID-REQ-001 baseline.
+requirements:
+  - id: ID-REQ-002
+    title: Wind and drag jointly identifiable
+    text: From at least two opposite-heading cruise-leg pairs flown at different speeds, the drag parameters (CdA_x, k_lin) and the wind vector shall be jointly estimated, and the estimator shall flag data without opposite headings as not separable.
+    method: test
+    category: sysid
+    status: baseline
+    rationale: The aircraft regulates ground velocity, so on one heading wind and drag are collinear (docs/sysid.md, section Drag).
+  - id: ID-REQ-003
+    title: Uncertainty calibration
+    text: Over repeated noisy synthetic realisations at 10 Hz with quantisation, at least 90 % of the parameter errors shall fall within 2 sigma of the reported standard deviation, and the root-mean-square normalised error shall not exceed 1.5 (no optimistic uncertainties).
+    method: test
+    category: sysid
+    status: baseline
+  - id: ID-REQ-004
+    title: Pipeline provenance
+    text: The saved identification result shall record the input logs, every segment detected and every segment used by each estimator, the configuration, the mass and the random seed, so that a result can be traced to its data.
+    method: test
+    category: sysid
+    status: baseline
+  - id: ID-REQ-005
+    title: Model selection and mapping
+    text: The closed-loop response estimator shall select the model order and rate limits by an information criterion and report which parameters are poorly determined; the mapping onto vehicle parameters shall label each parameter direct or effective and shall leave the base parameters untouched.
+    method: test
+    category: sysid
+    status: baseline
