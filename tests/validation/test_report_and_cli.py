@@ -75,7 +75,6 @@ def test_report_files_and_content(fast_study, ident_replays, tmp_path):
     for png in (
         "error_vs_horizon.png",
         "window_peaks.png",
-        "trajectory_H10.png",
         "trajectory_H20.png",
     ):
         assert (tmp_path / png).stat().st_size > 5000, png

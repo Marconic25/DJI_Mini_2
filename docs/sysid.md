@@ -224,8 +224,21 @@ all candidate models with BIC/AIC; `hover`, `battery`), the `config`, and `prove
 names/durations, every detected segment, every segment used by each estimator, mass, seed, software
 versions and the UTC creation time.
 
-## 7. Open items
+## 7. Changes made by the end-to-end work (WP6a)
 
-* End-to-end truth recovery on logs from the full 6-DoF simulator (WP4) -- needs the simulator.
+Running the estimators on logs of the full 6-DoF simulator (`docs/validation.md`) revealed four
+model-structure effects that the hand-made generators of `tests/sysid/_gen.py` do not have. All are
+opt-in or additive; the defaults reproduce the previous behaviour.
+
+| Change | Where | Why |
+|---|---|---|
+| `drag_body_axes` (default `False`; `True` in the end-to-end work and the scripts) | `drag.extract_legs(body_axes=)`, `IdentificationConfig` | The vehicle model applies airframe drag along the *body* axes. With tilt `theta` the thrust-balance observation is `1/2 rho CdA cos(theta) u^2 + k_lin u / sqrt(cos(theta) cos(phi))`, so the heading-frame model of section 1 is biased by 10 % of the drag at 27 deg tilt (CdA -6 %, `k_lin` +10 % on a Sport leg set). With the correction CdA is within 1 %. |
+| `response_stick_deadband` (default 0) | `response.extract_windows(stick_deadband=)` | The controller maps the stick as `sign(u)(|u|-db)/(1-db)`; a pure `vc = K u` model biases `K` by several % for mixed amplitudes. The dead-band is an *input* (it trades against `K` unless several small amplitudes are flown). |
+| `speed_gain` / `cruise.<mode>.K` | `drag.cruise_speed_gain`, `IdentificationResult.speed_gain` | `K` (the mode speed limit) from the 4 s step fits is extrapolated from transients that end before the velocity settles (-5 % ... -9 %, with an understated sigma). The steady tail of the cruise legs gives `K = v_fwd / u_eff` directly (0.05 % error, 0.5 % sigma) and `to_vehicle_params` prefers it for `max_speed_h`. Replaying with the step-fit `K` instead made the position error 3x larger. |
+| IV estimate of `R_int` | `battery.fit_voltage_model` | The measured current has noise (0.1 A) and is sample-and-held; OLS of `V` on `I` is attenuated by `var(noise)/var(I)` (-4 ... -10 % on a hover-dominated log, 3-4 sigma). The current one hold period earlier (independent noise, nearly the same load) is used as instrument; falls back to OLS if the instrument is weak. |
+
+## 8. Open items
+
+* ~~End-to-end truth recovery on logs from the full 6-DoF simulator~~ -- done in WP6a, see `docs/validation.md` section 3.
 * First real logs: check the sign/units of `batt_current`, the stick-to-output latency (`delay='auto'`),
   and whether the DJI fuel gauge is charge- or energy-based.

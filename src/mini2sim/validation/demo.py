@@ -89,7 +89,7 @@ def run_demo(
 
     Returns a dict with the study, the replays, the verdicts and the path of the report.
     """
-    st: Study = run_study(plan, val_duration, ("clean", "noisy"))
+    st: Study = run_study(plan, val_duration)
     noisy_log, clean_log = st.val_logs["noisy"], st.val_logs["clean"]
     p_id, w_id = st.params["noisy"], st.wind["noisy"]
 
