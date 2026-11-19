@@ -45,7 +45,7 @@ def error_stats(x) -> dict[str, float]:
     x = np.asarray(x, dtype=float)
     x = x[np.isfinite(x)]
     if x.size == 0:
-        return dict.fromkeys(("rmse", "mean", "max", "p50", "p95", "n"), float("nan"))
+        return {**dict.fromkeys(("rmse", "mean", "max", "p50", "p95"), float("nan")), "n": 0}
     a = np.abs(x)
     return {
         "rmse": float(np.sqrt(np.mean(x**2))),

@@ -47,12 +47,11 @@ WIND_SPEED, WIND_FROM_DEG = 2.0, 250.0
 STICK_DEADBAND = 0.03  # nominal controller dead-band, a (documented) input of the identification
 ID_NOISE_SEED, VAL_NOISE_SEED = 1, 11
 
-#: Reduced identification plan (about 250 s) for the fast tests: N mode, pitch/roll steps and legs.
+#: Reduced identification plan (about 200 s) for the fast tests: N mode, pitch steps and cruise legs.
 REDUCED_INPUTS: list[dict] = [
-    {"do": "hold", "dur": 30.0, "kind": "hover", "mode": "N"},
-    {"do": "step", "axis": "rc_pitch", "amps": [0.5, 1.0], "both_signs": True, "dur": 4.0, "rest": 6.0},
-    {"do": "step", "axis": "rc_roll", "amps": [0.5, 1.0], "both_signs": True, "dur": 4.0, "rest": 6.0},
-    {"do": "legs", "amps": [0.5, 1.0], "rest": 8.0},
+    {"do": "hold", "dur": 20.0, "kind": "hover", "mode": "N"},
+    {"do": "step", "axis": "rc_pitch", "amps": [0.5, 1.0], "both_signs": True, "dur": 4.0, "rest": 5.0},
+    {"do": "legs", "amps": [0.5, 1.0], "dur": 12.0, "rest": 6.0, "turn_rest": 4.0},
 ]  # fmt: skip
 
 
@@ -152,7 +151,8 @@ def run_study(
         else:
             st.id_logs[v] = make_synthetic_log(id_res, 10.0, noise, seed=ID_NOISE_SEED)
             st.val_logs[v] = make_synthetic_log(val_res, 10.0, noise, seed=VAL_NOISE_SEED)
-        cfg = identification_config(drag_n_boot=n_boot, response_n_boot=n_boot)
+        extra = {"response_models": ("so_lim",)} if plan == "reduced" else {}
+        cfg = identification_config(drag_n_boot=n_boot, response_n_boot=n_boot, **extra)
         res = identify([st.id_logs[v]], truth.mass, cfg, names=[f"synthetic_{plan}_{v}"])
         st.ident[v] = res
         st.params[v] = to_vehicle_params(res, base)
