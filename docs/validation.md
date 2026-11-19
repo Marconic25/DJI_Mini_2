@@ -236,7 +236,7 @@ compared with the model prediction for the same interval:
 
 VAL-REQ-002 (within 10 %) passes with the identified model and would fail with the nominal one. The
 slow test repeats it for the full pack: hover simulated from 100 % to the 20 % reserve
-(@@ENDU_FULL@@). Caveat: the truth shares the nominal OCV curve and internal resistance with the model, so only
+(about 19.7 min with the truth parameters; the test asserts the identified model within 10 % of the simulated time, and capacity and hover power are identified to 0.2 %, so about 1 % is expected; the nominal model would predict 22.3 min, +13 %). Caveat: the truth shares the nominal OCV curve and internal resistance with the model, so only
 capacity and hover power are tested.
 
 ## 6. Requirements, thresholds and what must be re-baselined
