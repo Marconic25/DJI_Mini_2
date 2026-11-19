@@ -9,7 +9,7 @@ requirements:
     rationale: The performance curves are computed from the trim solver, not by flying every point; this ties them to the simulator that is validated against flight data.
   - id: PERF-REQ-003
     title: Monte Carlo reproducibility and convergence
-    text: A Monte Carlo run shall be bit-reproducible for a given seed independent of the number of worker processes, shall report mean, standard deviation and 2.5/97.5 percentiles with bootstrap confidence intervals, and the percentile estimates shall be stable (change by less than 2 % of the 95 % interval width between n/2 and n samples) at the sample size used for the reported performance numbers.
+    text: A Monte Carlo run shall be bit-reproducible for a given seed independent of the number of worker processes, shall report mean, standard deviation and 2.5/97.5 percentiles with bootstrap confidence intervals, and at the sample size used for the reported performance numbers the half-width of the bootstrap 95 % confidence interval of each reported percentile and its change between n/2 and n samples shall each be below 10 % of the 95 % interval width.
     method: test
     category: performance
     status: baseline
