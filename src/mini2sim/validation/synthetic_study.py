@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Synthetic stand-in for the real-flight campaign: truth vehicle, identification, validation.
 
 The workflow that will be applied to real DJI logs is exercised end to end on data the simulator

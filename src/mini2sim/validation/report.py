@@ -220,6 +220,53 @@ def verdict_table(verdicts: Sequence[Verdict]) -> str:
     return md_table(pd.DataFrame(rows), index=False)
 
 
+def replay_verdicts(
+    replays: dict,
+    horizon: float = 20.0,
+    val001_threshold: float | None = None,
+    val003_threshold: float | None = None,
+    endurance: dict | None = None,
+    endurance_tol: float = 0.10,
+) -> list[Verdict]:
+    """Requirement verdicts from the replays (and an optional endurance comparison).
+
+    VAL-REQ-001 (real flights) is only evaluated when a numeric threshold is supplied: its value
+    in ``requirements.yaml`` is TBD.  VAL-REQ-003 (synthetic study) needs ``val003_threshold``.
+    ``endurance`` = ``{'predicted_s': ..., 'measured_s': ...}`` evaluates VAL-REQ-002.
+    """
+    from .metrics import window_peak_statistic
+
+    out: list[Verdict] = []
+    res = replays.get(horizon)
+    if res is not None:
+        stat = window_peak_statistic(res, "pos_h", 95.0)
+        n = res.meta["n_windows"]
+        value = f"{stat:.2f} m (p95 of {n} window peaks)"
+        for rid, thr, stmt in (
+            ("VAL-REQ-001", val001_threshold, "horizontal position error over a 20 s replay"),
+            ("VAL-REQ-003", val003_threshold, "synthetic closed-loop replay, 20 s windows"),
+        ):
+            if thr is None:
+                if rid == "VAL-REQ-001":
+                    note = "threshold fixed after the first real flight campaign"
+                    out.append(Verdict(rid, stmt, "TBD", value, "NOT EVALUATED", note))
+                continue
+            out.append(Verdict(rid, stmt, f"< {thr:g} m", value, "PASS" if stat < thr else "FAIL"))
+    if endurance is not None:
+        err = (endurance["predicted_s"] - endurance["measured_s"]) / endurance["measured_s"]
+        out.append(
+            Verdict(
+                "VAL-REQ-002",
+                "predicted hover endurance vs measured",
+                f"within {100 * endurance_tol:g} %",
+                f"{100 * err:+.1f} % ({endurance['predicted_s'] / 60:.1f} vs "
+                f"{endurance['measured_s'] / 60:.1f} min)",
+                "PASS" if abs(err) <= endurance_tol else "FAIL",
+            )
+        )
+    return out
+
+
 # ---------------------------------------------------------------------------- report
 def build_report(
     out_dir: str | Path,
@@ -265,8 +312,13 @@ def build_report(
 
     md += ["## Replay of the held-out flight", ""]
     tab = horizon_table(replays)
-    md += ["Horizontal position error [m] (all samples; peak = per-window maximum):", "",
-           md_table(tab[["n_windows", "rmse", "p50", "p95", "peak_p50", "peak_p95", "peak_max"]]), ""]  # fmt: skip
+    cols = ["n_windows", "rmse", "p50", "p95", "peak_p50", "peak_p95", "peak_max"]
+    md += [
+        "Horizontal position error [m] (all samples; peak = per-window maximum):",
+        "",
+        md_table(tab[cols]),
+        "",
+    ]
     ref_key = requirement_horizon if requirement_horizon in replays else next(iter(replays))
     md += [
         f"Error statistics for {_label(ref_key)}:",
@@ -293,6 +345,7 @@ __all__ = [
     "CHANNELS",
     "Verdict",
     "build_report",
+    "replay_verdicts",
     "error_growth_figure",
     "md_table",
     "parameter_figure",

@@ -48,7 +48,7 @@ class IdentificationConfig:
     cda_y_ratio: float = 0.0080 / 0.0065
     drag_wind_scope: str = "flight"
     drag_fit_bias: bool = False
-    #: model the airframe drag along the body axes (as the vehicle model does); see drag.extract_legs
+    #: airframe drag along the body axes (as the vehicle model); see drag.extract_legs
     drag_body_axes: bool = False
     drag_n_boot: int = 200
     drag_steady_fraction: float = 0.5
@@ -87,7 +87,7 @@ class IdentificationResult:
     parameters: dict[str, Estimate]
     provenance: dict
     warnings: list[str] = field(default_factory=list)
-    #: steady-state horizontal speed gain K per mode from the cruise legs (see drag.cruise_speed_gain)
+    #: steady-state horizontal speed gain K per mode from cruise legs (drag.cruise_speed_gain)
     speed_gain: dict[str, Estimate] = field(default_factory=dict)
 
     def get_response(self, mode: str, channel: str) -> ResponseResult | None:
