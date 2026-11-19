@@ -253,14 +253,15 @@ def replay_verdicts(
                 continue
             out.append(Verdict(rid, stmt, f"< {thr:g} m", value, "PASS" if stat < thr else "FAIL"))
     if endurance is not None:
-        err = (endurance["predicted_s"] - endurance["measured_s"]) / endurance["measured_s"]
+        pred, meas = endurance["predicted_s"], endurance["measured_s"]
+        err = (pred - meas) / meas
+        unit, div = ("min", 60.0) if meas >= 900.0 else ("s", 1.0)
         out.append(
             Verdict(
                 "VAL-REQ-002",
                 "predicted hover endurance vs measured",
                 f"within {100 * endurance_tol:g} %",
-                f"{100 * err:+.1f} % ({endurance['predicted_s'] / 60:.1f} vs "
-                f"{endurance['measured_s'] / 60:.1f} min)",
+                f"{100 * err:+.1f} % ({pred / div:.1f} vs {meas / div:.1f} {unit})",
                 "PASS" if abs(err) <= endurance_tol else "FAIL",
             )
         )
