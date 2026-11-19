@@ -7,7 +7,7 @@ from pathlib import Path
 
 import yaml
 
-DEFAULT_PATH = Path(__file__).resolve().parents[3] / "requirements" / "requirements.yaml"
+DEFAULT_PATH = Path(__file__).resolve().parents[3] / "requirements"
 
 
 @dataclass(frozen=True)
@@ -22,10 +22,22 @@ class Requirement:
 
 
 def load_requirements(path: Path | str = DEFAULT_PATH) -> dict[str, Requirement]:
-    """Load the requirements file and return a dict keyed by ID (file order preserved)."""
-    raw = yaml.safe_load(Path(path).read_text())
+    """Load requirements and return a dict keyed by ID (file order preserved).
+
+    ``path`` may be a single YAML file or a directory; for a directory,
+    ``requirements.yaml`` is read first, then every other ``*.yaml`` in sorted
+    order (one extra file per work package avoids merge conflicts).
+    """
+    path = Path(path)
+    if path.is_dir():
+        files = sorted(path.glob("*.yaml"), key=lambda f: (f.name != "requirements.yaml", f.name))
+    else:
+        files = [path]
+    items = []
+    for f in files:
+        items += (yaml.safe_load(f.read_text()) or {}).get("requirements", [])
     out: dict[str, Requirement] = {}
-    for item in raw["requirements"]:
+    for item in items:
         req = Requirement(**item)
         if req.id in out:
             raise ValueError(f"duplicate requirement id {req.id}")
