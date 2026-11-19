@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
+from mini2sim.core.quaternion import quat_to_euler
 from mini2sim.vehicle import Mini2Vehicle, Sticks
-from mini2sim.vehicle import _rot as rot
 
 from ._helpers import hover_state, ned_velocity, simulate, tilt_angle
 
@@ -133,7 +133,7 @@ def test_heading_frame_sticks_rotate_with_yaw():
     t, h = simulate(VEH, lambda t: Sticks(rc_pitch=1.0), "N", 12.0, dt=DT, s0=s0)
     v = ned_velocity(h)[-1]
     assert v[1] == pytest.approx(LIM["N"].max_speed_h, rel=0.02) and abs(v[0]) < 0.1
-    assert rot.quat_to_euler(h[-1, 6:10])[2] == pytest.approx(np.pi / 2, abs=0.02)
+    assert quat_to_euler(h[-1, 6:10])[2] == pytest.approx(np.pi / 2, abs=0.02)
 
 
 def test_reset_clears_state():

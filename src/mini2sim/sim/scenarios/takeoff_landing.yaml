@@ -1,0 +1,9 @@
+name: takeoff_landing
+description: Take-off from the ground at moderate climb, hover, descent and landing (exercises the ground model).
+seed: 10
+initial: {height: 0.0, on_ground: true, soc: 1.0}
+output_rate_hz: 10
+inputs:
+  - {do: hold, dur: 2.0, mode: N}
+  - {do: climb, amp: 0.5, dur: 8.0, rest: 5.0}
+  - {do: climb, amp: -0.5, dur: 12.0, rest: 6.0}
