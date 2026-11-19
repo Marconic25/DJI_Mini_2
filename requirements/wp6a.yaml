@@ -1,0 +1,31 @@
+# Work package 6a (end-to-end identification and replay validation): requirements beyond the
+# baseline.  VAL-REQ-001 (real flights, threshold TBD) and VAL-REQ-002 stay in requirements.yaml;
+# they are exercised here on synthetic data without changing their status.
+requirements:
+  - id: ID-REQ-006
+    title: Closed-loop equivalence of effective parameters
+    text: Parameters that are closed-loop equivalents rather than model parameters (velocity-loop bandwidth and damping, acceleration limits) shall be validated by their effect. Flown through the simulator with identical sticks, the vehicle built from the identified parameters shall reproduce the closed-loop velocity response of the truth vehicle on pitch steps (and roll steps in the full plan) with a peak error below 10 % and an RMS error below 4 % of the response peak, and the identified equivalent time constant shall agree with the value measured on the truth simulator within 2.5 sigma or 10 %.
+    method: test
+    category: sysid
+    status: baseline
+    rationale: Truth values do not exist for effective parameters (docs/sysid.md section 5), so they are compared through the closed-loop response they produce (docs/validation.md section 4).
+  - id: VAL-REQ-003
+    title: Synthetic closed-loop validation
+    text: On the synthetic held-out flight (free_validation_flight from a perturbed truth vehicle, with Dryden turbulence unknown to the identification) replayed with the identified parameters and the identified mean wind, the 95th percentile over the 20 s replay windows of the peak horizontal position error shall be below 3.0 m.
+    method: test
+    category: validation
+    status: baseline
+    rationale: Provisional threshold set with about 60 % margin over the measured synthetic result (1.8 m on the noisy 10 Hz log, docs/validation.md). It is a test of the workflow on synthetic data and does NOT set VAL-REQ-001, whose value must be re-baselined on real flights.
+  - id: VAL-REQ-004
+    title: Replay self-consistency
+    text: Replaying a noise-free held-out log with the truth vehicle parameters and the true mean wind shall reproduce the logged horizontal position within 1.5 m (95th percentile of the 10 s and 20 s window peaks) and 0.6 m RMS, i.e. the replay machinery itself (initialisation, warm start, stick and mode playback) shall add negligible error compared with the turbulence it cannot know.
+    method: test
+    category: validation
+    status: baseline
+    rationale: Establishes the error floor of the method before parameter errors are added.
+  - id: VAL-REQ-005
+    title: Report generation
+    text: The validation tooling shall generate a Markdown report with trajectory overlays, error growth versus horizon, parameter table with uncertainties and requirement verdicts, from an identification file and held-out logs; VAL-REQ-001 shall be reported as NOT EVALUATED unless a numeric threshold is given.
+    method: test
+    category: validation
+    status: baseline
