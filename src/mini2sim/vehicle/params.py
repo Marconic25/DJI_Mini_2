@@ -138,6 +138,27 @@ class BatteryParams:
     drive_efficiency: float
     avionics_power: float
     max_flight_time_min: float
+    #: series cells in the pack (Mini 2: 2S)
+    cells: int = 2
+    #: lumped pack internal resistance [ohm] (terminal V = OCV - I R)
+    internal_resistance: float = 0.12
+    #: per-cell open-circuit-voltage curve OCV(soc): state-of-charge breakpoints in [0, 1] ...
+    ocv_soc: tuple[float, ...] = (0.0, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
+    #: ... and the cell voltages [V] at those breakpoints (mean 3.85 V = 7.7 V / 2 cells)
+    ocv_cell: tuple[float, ...] = (
+        3.20,
+        3.45,
+        3.55,
+        3.66,
+        3.73,
+        3.78,
+        3.83,
+        3.89,
+        3.97,
+        4.07,
+        4.20,
+        4.35,
+    )
 
 
 @dataclass(frozen=True)
