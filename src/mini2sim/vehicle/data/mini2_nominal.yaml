@@ -1,0 +1,91 @@
+# DJI Mini 2 nominal vehicle parameters (SI units unless the key says otherwise).
+# Every numeric value carries a trailing comment starting with "source:" (public
+# spec / derivation) or "assumption:" (engineering estimate, to be measured or
+# identified).  DJI spec values were taken from public product pages from memory
+# and are flagged "unverified" until checked against https://www.dji.com/mini-2/specs.
+name: mini2_nominal
+
+mass_properties:
+  mass: 0.242            # source: DJI spec take-off weight 242 g (regulatory class < 249 g); unverified, to-measure on a scale
+  ixx: 3.65e-4           # source: point-mass breakdown below, see docs/vehicle_model.md (to-identify by bifilar pendulum)
+  iyy: 5.43e-4           # source: point-mass breakdown below, see docs/vehicle_model.md
+  izz: 8.23e-4           # source: point-mass breakdown below, see docs/vehicle_model.md
+  ixz: 0.0               # assumption: left/right symmetric airframe, CoM on the geometric centre
+
+inertia_breakdown:
+  body_mass: 0.122       # assumption: fuselage+gimbal+camera+electronics = take-off mass - battery - motors
+  body_dims: [0.145, 0.090, 0.055]   # assumption: uniform box (x, y, z) [m], visual estimate
+  battery_mass: 0.080    # assumption: 2S 2250 mAh pack ~80 g (to-measure)
+  battery_dims: [0.095, 0.045, 0.030] # assumption: uniform box (x, y, z) [m], visual estimate
+  motor_mass: 0.010      # assumption: motor + propeller + arm tip, each [kg], point mass
+  motor_z: -0.012        # assumption: motor/prop plane 12 mm above the CoM (FRD: negative = up) [m]
+
+rotor:
+  arm_length: 0.1065     # source: DJI spec diagonal 213 mm (motor-to-motor) -> half diagonal [m]; unverified
+  rotor_height: 0.012    # assumption: rotor plane height above CoM [m], equals -motor_z
+  diameter: 0.119        # assumption: 4.7 in propeller [m]; to-measure
+  kt: 6.22e-7            # source: CT_n = T/(rho n^2 D^4) = 0.10 (typical small hobby prop), kT = CT_n rho0 D^4/(4 pi^2) [N/(rad/s)^2] at rho0=1.225; to-identify
+  kq: 6.6e-9             # source: figure of merit 0.45 at hover (momentum theory, docs/vehicle_model.md) [N m/(rad/s)^2]; to-identify
+  spin_dir: [1, 1, -1, -1] # source: CONVENTIONS.md PX4 quad-X table (+1 = CCW from above); physical aircraft to be verified
+  inflow_gain: 0.0       # assumption: optional axial-inflow thrust correction disabled by default (dimensionless)
+
+motor:
+  tau: 0.030             # assumption: first-order speed lag of motor+ESC+prop [s]; to-identify
+  omega_min: 150.0       # assumption: idle speed to keep the ESC spinning [rad/s]
+  omega_max: 1350.0      # assumption: ~13000 rpm gives ~1.9x hover thrust (TWR ~1.9, in line with 5 m/s climb spec); to-identify
+
+aero:
+  cda: [0.0065, 0.0080, 0.0200]   # assumption: C_D*A along body x, y, z [m^2] (CD~1, frontal/side/top area estimates); to-identify
+  rotor_drag_k: 5.0e-6   # assumption: linear rotor drag coefficient [N/((rad/s)(m/s))] (blade flapping, Bangura/Mahony); to-identify
+  cp_offset: [0.0, 0.0, 0.0]  # assumption: parasitic-drag centre of pressure at the CoM [m]
+
+battery:
+  capacity_mah: 2250.0   # source: DJI spec Li-ion 2S 2250 mAh; unverified
+  nominal_voltage: 7.7   # source: DJI spec 7.7 V; unverified
+  energy_wh: 17.32       # source: DJI spec 17.32 Wh; unverified
+  usable_fraction: 0.90  # assumption: usable fraction of rated energy before landing reserve
+  drive_efficiency: 0.75 # assumption: ESC x motor efficiency at hover loads
+  avionics_power: 2.5    # assumption: camera, gimbal, radio, flight controller [W]
+  max_flight_time_min: 31.0  # source: DJI spec max flight time (~17 kph, no wind); unverified
+
+autopilot:
+  stick_deadband: 0.03   # assumption: RC stick dead-band (normalised)
+  vel_h_wn: 1.6          # assumption: horizontal velocity loop natural frequency [rad/s]; to-identify (closed-loop step response)
+  vel_h_zeta: 0.95       # assumption: horizontal velocity loop damping; to-identify
+  vel_v_wn: 3.0          # assumption: vertical velocity loop natural frequency [rad/s]; to-identify
+  vel_v_zeta: 0.95       # assumption: vertical velocity loop damping; to-identify
+  pos_h_gain: 0.8        # assumption: horizontal position-hold P gain [1/s]
+  pos_v_gain: 1.5        # assumption: altitude-hold P gain [1/s]
+  hold_speed_max: 1.5    # assumption: speed limit of the position-hold loop [m/s]
+  hold_latch_speed: 0.25 # assumption: speed below which the hold point is latched after stick release [m/s]
+  accel_v_up: 4.0        # assumption: max commanded vertical acceleration upward [m/s^2]
+  accel_v_down: 3.0      # assumption: max commanded vertical acceleration downward [m/s^2]
+  att_bw: 5.0            # assumption: roll/pitch attitude loop bandwidth [rad/s]; to-identify
+  att_yaw_bw: 4.0        # assumption: yaw attitude loop bandwidth [rad/s]
+  rate_wn: 18.0          # assumption: roll/pitch body-rate PI natural frequency [rad/s]
+  rate_zeta: 1.0         # assumption: roll/pitch body-rate PI damping
+  rate_yaw_wn: 8.0       # assumption: yaw body-rate PI natural frequency [rad/s]
+  rate_yaw_zeta: 1.0     # assumption: yaw body-rate PI damping
+  yaw_error_max_deg: 30.0  # assumption: max yaw-angle lead of the heading command (anti-windup) [deg]
+  modes:
+    C:
+      max_speed_h: 6.0   # source: DJI spec max horizontal speed Cine mode; unverified
+      max_climb: 2.0     # source: DJI spec max ascent speed C mode; unverified
+      max_descent: 1.5   # source: DJI spec max descent speed C mode; unverified
+      max_tilt_deg: 25.0 # assumption: C-mode tilt cap (DJI publishes ~25 deg for N/C; unverified)
+      max_accel_h: 2.0   # assumption: smoothed (cinematic) horizontal acceleration limit [m/s^2]
+      max_yaw_rate_deg_s: 30.0   # assumption: gentle yaw rate in C mode
+    N:
+      max_speed_h: 10.0  # source: DJI spec max horizontal speed Normal mode; unverified
+      max_climb: 3.0     # source: DJI spec max ascent speed N mode; unverified
+      max_descent: 3.0   # source: DJI spec max descent speed N mode; unverified
+      max_tilt_deg: 25.0 # assumption: N-mode tilt cap
+      max_accel_h: 4.0   # assumption: horizontal acceleration limit [m/s^2]
+      max_yaw_rate_deg_s: 60.0   # assumption: N-mode yaw-rate limit
+    S:
+      max_speed_h: 16.0  # source: DJI spec max horizontal speed Sport mode; unverified
+      max_climb: 5.0     # source: DJI spec max ascent speed S mode; unverified
+      max_descent: 3.5   # source: DJI spec max descent speed S mode; unverified
+      max_tilt_deg: 40.0 # assumption: S-mode tilt cap (DJI publishes ~40 deg; unverified)
+      max_accel_h: 7.0   # assumption: horizontal acceleration limit [m/s^2]
+      max_yaw_rate_deg_s: 130.0  # assumption: S-mode max angular velocity
