@@ -76,9 +76,27 @@ def _flying_samples(df: pd.DataFrame) -> np.ndarray:
     return df["is_flying"].to_numpy(dtype=bool)
 
 
+def _hold_length(x: np.ndarray) -> int:
+    """Typical run length of exactly repeated consecutive values (sample-and-hold), 1 if none."""
+    same = np.diff(x) == 0.0
+    if same.size == 0 or same.mean() < 0.5:
+        return 1
+    edges = np.flatnonzero(np.r_[True, ~same, True])  # block starts (in diff space + sentinels)
+    runs = np.diff(edges)
+    return int(max(np.median(runs), 1))
+
+
+def _lagged(x: np.ndarray, lag: int) -> np.ndarray:
+    """``x`` shifted by ``lag`` samples (previous block; the first ``lag`` samples use the next)."""
+    z = np.empty_like(x)
+    z[lag:] = x[:-lag]
+    z[:lag] = x[lag : 2 * lag] if len(x) >= 2 * lag else x[:lag]
+    return z
+
+
 def fit_voltage_model(logs: list[pd.DataFrame], degree: int = 3) -> VoltageModel | None:
     """Fit ``V = OCV(soc) - R I`` (or the loaded-voltage curve without current)."""
-    rows, ys, resid_groups = [], [], []
+    rows, ys, resid_groups, zs = [], [], [], []
     cand = [df for df in logs if has_signal(df, "batt_voltage") and has_signal(df, "batt_soc")]
     use_i = bool(cand) and all(has_signal(df, "batt_current") for df in cand)
     for df in cand:
@@ -90,7 +108,10 @@ def fit_voltage_model(logs: list[pd.DataFrame], degree: int = 3) -> VoltageModel
         soc = df["batt_soc"].to_numpy(dtype=float)[m] - SOC_REF
         cols = [soc**k for k in range(degree + 1)]
         if use_i:
-            cols.append(-df["batt_current"].to_numpy(dtype=float)[m])
+            i_raw = df["batt_current"].to_numpy(dtype=float)[m]
+            cols.append(-i_raw)
+            lag = min(_hold_length(i_raw), max(len(i_raw) // 2, 1))
+            zs.append(np.column_stack([*cols[:-1], -_lagged(i_raw, lag)]))
         rows.append(np.column_stack(cols))
         ys.append(df["batt_voltage"].to_numpy(dtype=float)[m])
         resid_groups.append(len(ys[-1]))
@@ -106,12 +127,34 @@ def fit_voltage_model(logs: list[pd.DataFrame], degree: int = 3) -> VoltageModel
     cov = lsq_covariance(x, float(r @ r), len(y), infl)
     # lsq_covariance expects the Jacobian of the residuals; for linear LS that is x
     std = np.sqrt(np.clip(np.diag(cov), 0, None))
+    method = "ols"
+    if use_i:
+        # Errors-in-variables: noise on the measured current attenuates the OLS slope by
+        # var(I_noise)/var(I) (4-10 % for a hover-dominated log with 0.1 A current noise).  The
+        # current one hold-period earlier (an independent noise sample, nearly the same true load)
+        # is an instrument: beta_iv = (Z'X)^-1 Z'y.  Used when it is relevant (first-stage
+        # correlation >= 0.2), otherwise OLS.
+        z = np.vstack(zs)
+        a = z.T @ x
+        if np.linalg.cond(a) < 1e12:
+            u = x[:, :-1]
+            res_i = x[:, -1] - u @ np.linalg.lstsq(u, x[:, -1], rcond=None)[0]
+            res_z = z[:, -1] - u @ np.linalg.lstsq(u, z[:, -1], rcond=None)[0]
+            strength = float(res_i @ res_z / np.sqrt((res_i @ res_i) * (res_z @ res_z)))
+            if strength >= 0.2:
+                ainv = np.linalg.inv(a)
+                coef = ainv @ (z.T @ y)
+                r = y - x @ coef
+                s2 = float(r @ r) / max(len(y) - len(coef), 1)
+                cov = lag1_inflation(r) * s2 * ainv @ (z.T @ z) @ ainv.T
+                std = np.sqrt(np.clip(np.diag(cov), 0, None))
+                method = "iv (lagged current)"
     r_int = None
     if use_i:
         # floor of 1 %: noise on the regressor I (errors-in-variables) biases R_int low by
         # var(I_noise)/var(I) ~ 0.1-0.5 %, and the current sensor gain is not known better
         sd = float(np.hypot(std[-1], 0.01 * abs(coef[-1])))
-        r_int = Estimate(float(coef[-1]), sd, "ohm", method="ols")
+        r_int = Estimate(float(coef[-1]), sd, "ohm", method=method)
     return VoltageModel(
         degree=degree,
         coefs=coef[: degree + 1].copy(),
