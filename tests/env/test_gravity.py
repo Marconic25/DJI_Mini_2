@@ -43,3 +43,20 @@ def test_j2_axisymmetric_and_plausible_surface_gravity():
     a1 = G.j2_gravitation(np.array([4e6, 3e6, 5e6]))
     a2 = G.j2_gravitation(np.array([5e6, 0.0, 5e6]))
     assert np.linalg.norm(a1) == pytest.approx(np.linalg.norm(a2), rel=1e-12)
+
+
+def test_j2_gravitation_is_gradient_of_potential():
+    """a = grad U with U = GM/r [1 - J2 (a/r)^2 (3 z^2/r^2 - 1)/2] (finite differences)."""
+
+    def potential(r):
+        rn = np.linalg.norm(r)
+        return (
+            G.WGS84_GM
+            / rn
+            * (1.0 - G.WGS84_J2 * (G.WGS84_A / rn) ** 2 * (3.0 * (r[2] / rn) ** 2 - 1.0) / 2.0)
+        )
+
+    r0 = np.array([4.0e6, -3.0e6, 4.5e6])
+    h = 1.0
+    grad = np.array([(potential(r0 + h * e) - potential(r0 - h * e)) / (2 * h) for e in np.eye(3)])
+    np.testing.assert_allclose(G.j2_gravitation(r0), grad, rtol=1e-7)
