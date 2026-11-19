@@ -32,7 +32,7 @@ from mini2sim.vehicle.params import RHO0, VehicleParams
 
 from ._common import Estimate, G, to_plain
 from .battery import BatteryResult, identify_battery
-from .drag import DragResult, assign_pairs, extract_legs, fit_drag
+from .drag import DragResult, assign_pairs, cruise_speed_gain, extract_legs, fit_drag
 from .hover import HoverResult, identify_hover
 from .response import MODELS, ResponseResult, extract_windows, fit_response
 
@@ -48,6 +48,8 @@ class IdentificationConfig:
     cda_y_ratio: float = 0.0080 / 0.0065
     drag_wind_scope: str = "flight"
     drag_fit_bias: bool = False
+    #: model the airframe drag along the body axes (as the vehicle model does); see drag.extract_legs
+    drag_body_axes: bool = False
     drag_n_boot: int = 200
     drag_steady_fraction: float = 0.5
     response_models: tuple[str, ...] = MODELS
@@ -56,6 +58,8 @@ class IdentificationConfig:
     response_n_boot: int = 0
     response_stick_interp: str = "linear"
     response_min_windows: int = 3
+    #: stick dead-band of the controller (input, not identified); see response.extract_windows
+    response_stick_deadband: float = 0.0
     min_step_amplitude: float = 0.15
     hover_bias_sigma_deg: float = 0.3
     hover_min_duration: float = 10.0
@@ -83,6 +87,8 @@ class IdentificationResult:
     parameters: dict[str, Estimate]
     provenance: dict
     warnings: list[str] = field(default_factory=list)
+    #: steady-state horizontal speed gain K per mode from the cruise legs (see drag.cruise_speed_gain)
+    speed_gain: dict[str, Estimate] = field(default_factory=dict)
 
     def get_response(self, mode: str, channel: str) -> ResponseResult | None:
         return self.response.get(f"{mode}/{channel}")
@@ -148,7 +154,7 @@ def identify(
     # ---- drag + wind ------------------------------------------------------------------
     legs = []
     for i, (df, sg) in enumerate(zip(logs, segs, strict=True)):
-        legs += extract_legs(df, sg, i, cfg.drag_steady_fraction)
+        legs += extract_legs(df, sg, i, cfg.drag_steady_fraction, body_axes=cfg.drag_body_axes)
     legs = assign_pairs(legs)
     drag: DragResult | None = None
     if len(legs) >= 3:
@@ -177,6 +183,8 @@ def identify(
         warnings += drag.warnings
     else:
         warnings.append(f"only {len(legs)} usable cruise legs: drag/wind not identified")
+
+    speed_gain = cruise_speed_gain(legs, cfg.response_stick_deadband)
 
     wind_by_log: dict[int, tuple[float, float]] = {}
     if drag is not None:
@@ -213,7 +221,13 @@ def identify(
     # ---- closed-loop responses ----------------------------------------------------------------
     wins: dict[tuple[str, str], list] = {}
     for i, (df, sg) in enumerate(zip(logs, segs, strict=True)):
-        for w in extract_windows(df, sg, i, min_amplitude=cfg.min_step_amplitude):
+        for w in extract_windows(
+            df,
+            sg,
+            i,
+            min_amplitude=cfg.min_step_amplitude,
+            stick_deadband=cfg.response_stick_deadband,
+        ):
             wins.setdefault((w.mode, w.channel), []).append(w)
     response: dict[str, ResponseResult] = {}
     for (mode, ch), lst in sorted(wins.items()):
@@ -283,6 +297,7 @@ def identify(
         parameters={},
         provenance={},
         warnings=warnings,
+        speed_gain=speed_gain,
     )
     result.parameters = collect_parameters(result)
     result.provenance = {
@@ -322,6 +337,8 @@ def collect_parameters(r: IdentificationResult) -> dict[str, Estimate]:
         for g, (wn, we) in r.drag.wind.items():
             out[f"wind.log{g}.north"] = wn
             out[f"wind.log{g}.east"] = we
+    for m, e in r.speed_gain.items():
+        out[f"cruise.{m}.K"] = e
     if r.hover is not None:
         h = r.hover
         for k in ("power", "power_per_kg", "power_from_soc", "soc_rate", "endurance_min"):
@@ -384,7 +401,7 @@ def to_vehicle_params(
     measured mass                               mass_properties.mass         direct
     drag CdA_x (CdA_y by the assumed ratio)     aero.cda[0], aero.cda[1]     direct / assumed
     k_lin / sum(omega_hover)                    aero.rotor_drag_k            effective (uses kt)
-    pitch/roll K                                modes[m].max_speed_h         direct
+    cruise steady-state speed / step K          modes[m].max_speed_h         direct
     pitch/roll a_pos (limit model chosen)       modes[m].max_accel_h         effective
     throttle K_up / K_dn                        modes[m].max_climb/descent   direct
     yaw K                                       modes[m].max_yaw_rate_deg_s  direct
@@ -453,13 +470,26 @@ def to_vehicle_params(
             return 2.0 / d_["tau"], 1.0
         return d_["wn"], d_["zeta"]
 
-    mode_order = sorted({k.split("/")[0] for k in result.response}, key=lambda m: (m != "N", m))
+    mode_order = sorted(
+        {k.split("/")[0] for k in result.response} | set(result.speed_gain),
+        key=lambda m: (m != "N", m),
+    )
     for m in mode_order:
         if m not in modes:
             continue
         lim = modes[m]
         ks = [(e.value, e.std) for ch in ("pitch", "roll") if (e := est(m, ch, "K")) is not None]
-        if ks:
+        sg = result.speed_gain.get(m)
+        if sg is not None and _rel_ok(sg, max_rel_std):
+            note(
+                f"autopilot.modes.{m}.max_speed_h",
+                lim.max_speed_h,
+                sg.value,
+                "direct",
+                "cruise steady-state speed",
+            )
+            lim = dataclasses.replace(lim, max_speed_h=sg.value)
+        elif ks:
             v = _wmean(ks)
             note(f"autopilot.modes.{m}.max_speed_h", lim.max_speed_h, v, "direct", "response K")
             lim = dataclasses.replace(lim, max_speed_h=v)

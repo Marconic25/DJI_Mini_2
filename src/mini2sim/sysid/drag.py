@@ -84,6 +84,9 @@ class CruiseLeg:
     n: int
     group: int = 0  # wind group (flight)
     pair: int = -1  # bootstrap unit (leg + opposite partner)
+    #: body-axis geometry factors (mean cos pitch, mean cos roll); 1.0 = heading-frame model
+    cos_f: float = 1.0
+    cos_r: float = 1.0
 
     def course(self) -> float:
         return float(np.arctan2(self.v_ground[1], self.v_ground[0]))
@@ -108,6 +111,7 @@ def extract_legs(
     bias_rad: tuple[float, float] = (0.0, 0.0),
     sigma_floor: float = 0.01,
     min_samples: int = 8,
+    body_axes: bool = False,
 ) -> list[CruiseLeg]:
     """Reduce every ``cruise`` segment of a log to a :class:`CruiseLeg`.
 
@@ -118,6 +122,13 @@ def extract_legs(
     bias_rad
         known attitude offsets ``(roll, pitch)`` subtracted from the logged angles (e.g. from a
         hover in calm air).
+    body_axes
+        the airframe drag of the vehicle model acts along the *body* axes (``vehicle/aero.py``).
+        With tilt ``theta`` the thrust-balance observation then equals
+        ``1/2 rho CdA cos(theta) u^2 + k_lin u / sqrt(cos(theta) cos(phi))`` (``u`` the
+        heading-frame air speed): the heading-frame model is biased by ~10 % of the drag at 27 deg
+        tilt.  ``True`` records the mean ``cos(theta)``, ``cos(phi)`` per leg, which
+        :func:`predict_legs` applies.  Default ``False`` (pure heading-frame model).
     """
     legs: list[CruiseLeg] = []
     t = df["t"].to_numpy(dtype=float)
@@ -165,6 +176,8 @@ def extract_legs(
                 accel=np.array([an, ae]),
                 n=nn,
                 group=log_index,
+                cos_f=float(np.mean(np.cos(pitch))) if body_axes else 1.0,
+                cos_r=float(np.mean(np.cos(roll))) if body_axes else 1.0,
             )
         )
     return assign_pairs(legs)
@@ -203,7 +216,14 @@ def assign_pairs(legs: list[CruiseLeg], min_course_diff_deg: float = 150.0) -> l
 
 # --------------------------------------------------------------------------------- model
 def drag_accel_body(
-    v_air_body: np.ndarray, cda_x: float, cda_y: float, k_lin: float, rho: float, mass: float
+    v_air_body: np.ndarray,
+    cda_x: float,
+    cda_y: float,
+    k_lin: float,
+    rho: float,
+    mass: float,
+    cos_f: float = 1.0,
+    cos_r: float = 1.0,
 ) -> np.ndarray:
     """Drag deceleration magnitude components ``D/m`` along the heading axes [m/s^2].
 
@@ -211,8 +231,9 @@ def drag_accel_body(
     vehicle with sign reversed (i.e. the thrust specific force that balances it).
     """
     u, v = v_air_body[..., 0], v_air_body[..., 1]
-    df = 0.5 * rho * cda_x * np.abs(u) * u + k_lin * u
-    dr = 0.5 * rho * cda_y * np.abs(v) * v + k_lin * v
+    k_fac = 1.0 / np.sqrt(cos_f * cos_r)  # rotor speed grows with thrust 1/sqrt(cos cos)
+    df = 0.5 * rho * cda_x * cos_f * np.abs(u) * u + k_lin * k_fac * u
+    dr = 0.5 * rho * cda_y * cos_r * np.abs(v) * v + k_lin * k_fac * v
     return np.stack([df, dr], axis=-1) / mass
 
 
@@ -277,7 +298,9 @@ def predict_legs(
     for i, leg in enumerate(legs):
         r = rot2(leg.yaw)
         v_air = leg.v_ground - wind[leg.group]
-        d_b = drag_accel_body(r.T @ v_air, cda, cda * cda_y_ratio, k, rho, mass)
+        d_b = drag_accel_body(
+            r.T @ v_air, cda, cda * cda_y_ratio, k, rho, mass, leg.cos_f, leg.cos_r
+        )
         out[i] = r @ (d_b + bias * G)
     return out
 
@@ -479,6 +502,40 @@ def fit_drag(
         n_boot=0 if boot is None else len(boot),
         warnings=warns,
     )
+
+
+def cruise_speed_gain(
+    legs: list[CruiseLeg], stick_deadband: float = 0.0, min_amplitude: float = 0.15
+) -> dict[str, Estimate]:
+    """Steady-state horizontal speed gain ``K`` (mode speed limit) per flight mode from cruise legs.
+
+    The controller regulates the ground velocity along the heading to ``K * u_eff`` with
+    ``u_eff = sign(u)(|u| - db)/(1 - db)``; the steady tail of a cruise leg therefore gives
+    ``K_i = v_fwd / u_eff`` directly, without a transient model.  The step fits of
+    :mod:`.response` estimate the same quantity but extrapolate it from 4 s transients (biased by
+    several % when the step ends before the velocity has settled), so :func:`to_vehicle_params`
+    prefers this estimate.  The standard deviation is the scatter of the legs over ``sqrt(n)``
+    (floor 0.5 %, single leg 2 %); legs below ``min_amplitude`` are ignored.
+    """
+    by_mode: dict[str, list[float]] = {}
+    for leg in legs:
+        a = leg.amplitude
+        if not np.isfinite(a) or abs(a) < min_amplitude:
+            continue
+        u_eff = np.sign(a) * max(abs(a) - stick_deadband, 0.0) / (1.0 - stick_deadband)
+        if u_eff == 0.0:
+            continue
+        v_fwd = leg.v_ground[0] * np.cos(leg.yaw) + leg.v_ground[1] * np.sin(leg.yaw)
+        by_mode.setdefault(leg.mode, []).append(float(v_fwd / u_eff))
+    out: dict[str, Estimate] = {}
+    for mode, ks in by_mode.items():
+        k = np.asarray(ks)
+        mean = float(k.mean())
+        sem = float(k.std(ddof=1) / np.sqrt(len(k))) if len(k) > 1 else 0.02 * abs(mean)
+        out[mode] = Estimate(
+            mean, max(sem, 0.005 * abs(mean)), "m/s", None, f"cruise steady state (n={len(k)})"
+        )
+    return out
 
 
 def identify_drag(

@@ -114,7 +114,10 @@ def test_mapping_to_vehicle_params(run):
     w_h = np.sqrt(MASS * 9.80665 / (4 * base.rotor.kt))
     assert new.aero.rotor_drag_k * 4 * w_h == pytest.approx(tr.k_lin, rel=0.1)
     n = new.autopilot.modes["N"]
-    assert n.max_speed_h == pytest.approx(11.0, rel=0.03)
+    # the generator's cruise legs fly VMAX['N'] = 10 m/s per unit stick while its steps use K = 11;
+    # the steady-state cruise speed is preferred over the step fit for max_speed_h
+    assert n.max_speed_h == pytest.approx(10.0, rel=0.03)
+    assert log["autopilot.modes.N.max_speed_h"]["source"] == "cruise steady-state speed"
     assert n.max_climb == pytest.approx(3.2, rel=0.05) and n.max_descent == pytest.approx(
         2.6, rel=0.05
     )
