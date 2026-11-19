@@ -33,9 +33,9 @@ discretisation of the stick for linear models; RK4 with sub-stepping for the rat
 the 10 Hz sampling is handled by construction and no derivative of noisy data is needed.  Output
 deviations from the pre-step value are fitted by bounded nonlinear least squares.  The covariance
 is Gauss-Newton ``s^2 (J^T J)^-1`` inflated by the lag-1 residual autocorrelation, plus a 0.5 %
-relative numerical floor (:data:`MODEL_FLOOR_REL`); a cluster
-bootstrap over step windows gives percentile CIs.  Model order and rate limits are chosen by BIC
-(or AIC) among the candidate models.
+relative numerical floor (:data:`MODEL_FLOOR_REL`); a cluster bootstrap over step windows gives
+percentile CIs (padded by the same floor).  Model order and rate limits are chosen by BIC (or AIC)
+among the candidate models.
 """
 
 from __future__ import annotations
@@ -780,7 +780,11 @@ def fit_response(
 
     params: dict[str, Estimate] = {}
     for i, nme in enumerate(best.names):
-        ci = percentile_ci(boot[:, i]) if boot is not None else None
+        ci = None
+        if boot is not None:
+            lo_b, hi_b = percentile_ci(boot[:, i])
+            pad = 1.96 * MODEL_FLOOR_REL * abs(best.x[i])  # same numerical floor as the std
+            ci = (lo_b - pad, hi_b + pad)
         params[nme] = Estimate(
             float(best.x[i]),
             float(best.std[i]),
