@@ -178,9 +178,9 @@ class AutopilotParams:
     hold_latch_speed: float = 0.25
     accel_v_up: float = 4.0
     accel_v_down: float = 3.0
-    att_bw: float = 7.0
+    att_bw: float = 5.0
     att_yaw_bw: float = 4.0
-    rate_wn: float = 14.0
+    rate_wn: float = 18.0
     rate_zeta: float = 1.0
     rate_yaw_wn: float = 8.0
     rate_yaw_zeta: float = 1.0

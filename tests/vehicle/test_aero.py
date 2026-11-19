@@ -31,7 +31,9 @@ def test_quadratic_parasitic_scaling_and_density():
     assert f[2] == pytest.approx(-0.5 * RHO0 * cda[2] * 100.0)
     f2, _ = airframe_force_moment(np.array([0.0, 0.0, 20.0]), RHO0, np.zeros(4), P.aero, P.rotor)
     assert f2[2] == pytest.approx(4 * f[2])
-    f3, _ = airframe_force_moment(np.array([0.0, 0.0, 10.0]), 0.5 * RHO0, np.zeros(4), P.aero, P.rotor)
+    f3, _ = airframe_force_moment(
+        np.array([0.0, 0.0, 10.0]), 0.5 * RHO0, np.zeros(4), P.aero, P.rotor
+    )
     assert f3[2] == pytest.approx(0.5 * f[2])
 
 
