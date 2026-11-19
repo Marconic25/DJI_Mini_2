@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from mini2sim.vehicle.mixer import Mixer
-from mini2sim.vehicle.params import RHO0, load_params
+from mini2sim.vehicle.params import load_params
 
 P = load_params()
 MIX = Mixer(P.rotor, P.motor.omega_min, P.motor.omega_max)
@@ -72,7 +72,12 @@ def test_always_within_limits_random():
     tmin, tmax = MIX.thrust_limits()
     for _ in range(300):
         wrench = np.array(
-            [rng.uniform(0, 6), rng.normal(scale=0.05), rng.normal(scale=0.05), rng.normal(scale=0.01)]
+            [
+                rng.uniform(0, 6),
+                rng.normal(scale=0.05),
+                rng.normal(scale=0.05),
+                rng.normal(scale=0.01),
+            ]
         )
         res = MIX.allocate(wrench)
         assert np.all(res.thrusts >= tmin - 1e-12) and np.all(res.thrusts <= tmax + 1e-12)

@@ -38,9 +38,11 @@ Architecture
    with ``z_b = -F/|F|``, ``x_c = [cos psi_d, sin psi_d, 0]``, ``y_b = z_b x x_c``
    (normalised), ``x_b = y_b x z_b``.  Error
    ``e_R = 1/2 vee(R_d^T R - R^T R_d)``; body-rate command
-   ``omega_c = -diag(K_att) e_R + R^T [0, 0, r_cmd]``.
-6. *Body-rate PI*: ``domega_d = Kp (omega_c - omega) + Ki int(omega_c - omega)``
-   with ``Kp = 2 zeta wn``, ``Ki = wn^2`` (per axis); moment
+   ``omega_c = -diag(K_att) e_R + R^T [0, 0, r_cmd]`` (yaw component clipped to the
+   mode yaw-rate limit).
+6. *Body-rate PI* (I-P form, setpoint weight 0 on the P term):
+   ``domega_d = Ki int(omega_c - omega) - Kp omega`` with ``Kp = 2 zeta wn``,
+   ``Ki = wn^2`` (per axis); moment
    ``M = I domega_d + omega x I omega``.
 7. *Mixer*: wrench ``[T, Mx, My, Mz]`` -> rotor speed commands (see ``mixer``).
 """
@@ -126,7 +128,8 @@ class EquivalentAutopilot:
             self._psi_d = psi
         st = Sticks(*sticks)
         pitch, roll, thr, yaw_st = (
-            _deadband(s, ap.stick_deadband) for s in (st.rc_pitch, st.rc_roll, st.rc_throttle, st.rc_yaw)
+            _deadband(s, ap.stick_deadband)
+            for s in (st.rc_pitch, st.rc_roll, st.rc_throttle, st.rc_yaw)
         )
 
         # ---- horizontal velocity command (NED) --------------------------------
@@ -164,7 +167,11 @@ class EquivalentAutopilot:
                 v_cmd_d = 0.0
             else:
                 v_cmd_d = float(
-                    np.clip(ap.pos_v_gain * (self._hold_d - pos[2]), -ap.hold_speed_max, ap.hold_speed_max)
+                    np.clip(
+                        ap.pos_v_gain * (self._hold_d - pos[2]),
+                        -ap.hold_speed_max,
+                        ap.hold_speed_max,
+                    )
                 )
 
         # ---- velocity loops (I-P) ------------------------------------------------
@@ -220,6 +227,8 @@ class EquivalentAutopilot:
         e_r = 0.5 * _rot.vee(r_des.T @ rot - rot.T @ r_des)
         k_att = np.array([ap.att_bw, ap.att_bw, ap.att_yaw_bw])
         omega_cmd = -k_att * e_r + rot.T @ np.array([0.0, 0.0, r_cmd])
+        # the yaw-rate command (feed-forward + heading error) never exceeds the mode limit
+        omega_cmd[2] = float(np.clip(omega_cmd[2], -lim.max_yaw_rate, lim.max_yaw_rate))
 
         # ---- body-rate PI -------------------------------------------------------------
         wn = np.array([ap.rate_wn, ap.rate_wn, ap.rate_yaw_wn])
@@ -227,7 +236,7 @@ class EquivalentAutopilot:
         kp_r, ki_r = 2 * zeta * wn, wn**2
         rate_err = omega_cmd - om
         int_new = self._int_rate + rate_err * dt
-        alpha_des = kp_r * rate_err + ki_r * int_new
+        alpha_des = ki_r * int_new - kp_r * om  # I-P form (setpoint weight 0): no overshoot
         moment = self.inertia @ alpha_des + np.cross(om, self.inertia @ om)
 
         # ---- mixer ------------------------------------------------------------------------

@@ -60,9 +60,9 @@ autopilot:
   hold_latch_speed: 0.25 # assumption: speed below which the hold point is latched after stick release [m/s]
   accel_v_up: 4.0        # assumption: max commanded vertical acceleration upward [m/s^2]
   accel_v_down: 3.0      # assumption: max commanded vertical acceleration downward [m/s^2]
-  att_bw: 7.0            # assumption: roll/pitch attitude loop bandwidth [rad/s]; to-identify
+  att_bw: 5.0            # assumption: roll/pitch attitude loop bandwidth [rad/s]; to-identify
   att_yaw_bw: 4.0        # assumption: yaw attitude loop bandwidth [rad/s]
-  rate_wn: 14.0          # assumption: roll/pitch body-rate PI natural frequency [rad/s]
+  rate_wn: 18.0          # assumption: roll/pitch body-rate PI natural frequency [rad/s]
   rate_zeta: 1.0         # assumption: roll/pitch body-rate PI damping
   rate_yaw_wn: 8.0       # assumption: yaw body-rate PI natural frequency [rad/s]
   rate_yaw_zeta: 1.0     # assumption: yaw body-rate PI damping
