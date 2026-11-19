@@ -113,6 +113,14 @@ class StepWindow:
         return len(self.u)
 
 
+def _apply_deadband(u: np.ndarray, db: float) -> np.ndarray:
+    """Dead-band with rescaling, ``sign(u) max(|u| - db, 0) / (1 - db)`` (copy)."""
+    u = np.array(u, dtype=float)
+    if db <= 0.0:
+        return u
+    return np.sign(u) * np.clip(np.abs(u) - db, 0.0, None) / (1.0 - db)
+
+
 def extract_windows(
     df: pd.DataFrame,
     segments: list[Segment],
@@ -121,8 +129,16 @@ def extract_windows(
     post: float = 5.0,
     min_amplitude: float = 0.15,
     deadband: float = 0.08,
+    stick_deadband: float = 0.0,
 ) -> list[StepWindow]:
-    """Cut a :class:`StepWindow` around every ``step`` segment of ``df``."""
+    """Cut a :class:`StepWindow` around every ``step`` segment of ``df``.
+
+    ``deadband`` is the activity threshold used to delimit the windows.  ``stick_deadband`` is the
+    *controller's* stick dead-band: the stick enters the response model as
+    ``sign(u) (|u| - db) / (1 - db)`` (zero inside the band), as in the equivalent autopilot.  It is
+    not identifiable from steps alone (it trades against the gain ``K`` unless several small
+    amplitudes are flown), so it is an input; 0 reproduces the pure ``vc = K u`` model.
+    """
     t = df["t"].to_numpy(dtype=float)
     dt = float(np.median(np.diff(t)))
     st = np.stack([np.nan_to_num(df[s].to_numpy(dtype=float)) for s in STICKS])
@@ -180,7 +196,7 @@ def extract_windows(
                 amplitude=amp,
                 t_start=float(t[i0]),
                 dt=dt,
-                u=st[STICKS.index(seg.axis)][w].copy(),
+                u=_apply_deadband(st[STICKS.index(seg.axis)][w], stick_deadband),
                 y=y_abs - y0,
                 i_on=i_on - i0,
                 i_off=i_off - i0,
