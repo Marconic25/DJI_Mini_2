@@ -1,6 +1,6 @@
-"""Private minimal flat-Earth 6-DoF EOM + RK4 for closed-loop vehicle tests.
+"""Closed-loop test helpers for the vehicle model.
 
-Temporary stand-in for ``mini2sim.core`` (WP1); to be replaced by the real EOM.
+Uses the core flat-Earth rigid-body EOM and RK4 step (``mini2sim.core``).
 State: ``[pos(3), vel_body(3), quat(4), omega_body(3), motor_speeds(4)]``.
 """
 
@@ -8,31 +8,24 @@ from __future__ import annotations
 
 import numpy as np
 
+from mini2sim.core.eom import rigid_body_derivative
+from mini2sim.core.integrators import rk4_step
+from mini2sim.core.quaternion import euler_to_quat, quat_to_dcm
 from mini2sim.vehicle import Mini2Vehicle, Sticks
-from mini2sim.vehicle import _rot as rot
-from mini2sim.vehicle.params import G0, RHO0
+from mini2sim.vehicle.params import RHO0
 
 
 def derivative(veh: Mini2Vehicle, s: np.ndarray, cmd: np.ndarray, wind: np.ndarray, rho: float):
     x, w = s[:13], s[13:17]
-    v_b, q, om = x[3:6], x[6:10], x[10:13]
     f, m = veh.forces_moments(x, w, rho, wind)
-    r = rot.quat_to_dcm(q)
-    d = np.zeros_like(s)
-    d[0:3] = r @ v_b
-    d[3:6] = f / veh.mass + r.T @ np.array([0, 0, G0]) - np.cross(om, v_b)
-    d[6:10] = 0.5 * rot.quat_mult(q, np.array([0.0, *om]))
-    d[10:13] = np.linalg.solve(veh.inertia, m - np.cross(om, veh.inertia @ om))
+    d = np.empty_like(s)
+    d[:13] = rigid_body_derivative(x, f, m, veh.mass, veh.inertia)
     d[13:17] = veh.motor_derivative(w, cmd)
     return d
 
 
 def rk4(veh, s, cmd, dt, wind, rho):
-    k1 = derivative(veh, s, cmd, wind, rho)
-    k2 = derivative(veh, s + 0.5 * dt * k1, cmd, wind, rho)
-    k3 = derivative(veh, s + 0.5 * dt * k2, cmd, wind, rho)
-    k4 = derivative(veh, s + dt * k3, cmd, wind, rho)
-    s = s + dt / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+    s = rk4_step(lambda _t, y: derivative(veh, y, cmd, wind, rho), 0.0, s, dt)
     s[6:10] /= np.linalg.norm(s[6:10])
     return s
 
@@ -40,7 +33,7 @@ def rk4(veh, s, cmd, dt, wind, rho):
 def hover_state(veh: Mini2Vehicle, rho: float = RHO0, yaw: float = 0.0) -> np.ndarray:
     w_h, _ = veh.hover_trim(rho)
     s = np.zeros(17)
-    s[6:10] = rot.quat_from_euler(0.0, 0.0, yaw)
+    s[6:10] = euler_to_quat(0.0, 0.0, yaw)
     s[13:17] = w_h
     return s
 
@@ -72,11 +65,11 @@ def simulate(
 
 
 def tilt_angle(q: np.ndarray) -> float:
-    return float(np.arccos(np.clip(rot.quat_to_dcm(q)[2, 2], -1, 1)))
+    return float(np.arccos(np.clip(quat_to_dcm(q)[2, 2], -1, 1)))
 
 
 def ned_velocity(hist: np.ndarray) -> np.ndarray:
-    return np.array([rot.quat_to_dcm(h[6:10]) @ h[3:6] for h in hist])
+    return np.array([quat_to_dcm(h[6:10]) @ h[3:6] for h in hist])
 
 
 __all__ = ["Sticks", "simulate", "hover_state", "tilt_angle", "ned_velocity"]

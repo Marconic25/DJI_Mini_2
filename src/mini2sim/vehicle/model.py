@@ -15,7 +15,8 @@ from pathlib import Path
 
 import numpy as np
 
-from . import _rot
+from mini2sim.core.quaternion import quat_to_dcm
+
 from .aero import airframe_force_moment
 from .autopilot import EquivalentAutopilot
 from .mixer import Mixer
@@ -49,7 +50,7 @@ class Mini2Vehicle:
         x = np.asarray(x_rb, dtype=float)
         v_b, q = x[3:6], x[6:10]
         wind = np.zeros(3) if wind_ned is None else np.asarray(wind_ned, dtype=float)
-        v_rel = v_b - _rot.quat_to_dcm(q).T @ wind
+        v_rel = v_b - quat_to_dcm(q).T @ wind
         p = self.params
         f_r, m_r = rotor_force_moment(motor_speeds, rho, p.rotor, v_climb=-v_rel[2])
         f_a, m_a = airframe_force_moment(v_rel, rho, motor_speeds, p.aero, p.rotor)
