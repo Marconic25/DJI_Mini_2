@@ -54,7 +54,8 @@ from typing import NamedTuple
 
 import numpy as np
 
-from . import _rot
+from mini2sim.core.quaternion import quat_to_dcm, quat_to_euler, wrap_angle
+
 from .mixer import Mixer
 from .params import G0, RHO0, VehicleParams
 
@@ -66,6 +67,15 @@ class Sticks(NamedTuple):
     rc_roll: float = 0.0
     rc_throttle: float = 0.0
     rc_yaw: float = 0.0
+
+
+def _wrap_pi(a: float) -> float:
+    return float(wrap_angle(a))
+
+
+def _vee(m: np.ndarray) -> np.ndarray:
+    """Inverse of the hat map for a skew-symmetric 3x3 matrix."""
+    return np.array([m[2, 1], m[0, 2], m[1, 0]])
 
 
 def _deadband(x: float, db: float) -> float:
@@ -98,7 +108,7 @@ class EquivalentAutopilot:
         self._psi_d: float | None = None
         if state is not None:
             q = np.asarray(state, dtype=float)[6:10]
-            self._psi_d = _rot.quat_to_euler(q)[2]
+            self._psi_d = quat_to_euler(q)[2]
 
     # ------------------------------------------------------------------- step
     def step(
@@ -121,9 +131,9 @@ class EquivalentAutopilot:
         ap, lim = self.ap, self.ap.modes[mode]
         x = np.asarray(state, dtype=float)
         pos, v_b, q, om = x[0:3], x[3:6], x[6:10], x[10:13]
-        rot = _rot.quat_to_dcm(q)
+        rot = quat_to_dcm(q)
         v = rot @ v_b
-        psi = _rot.quat_to_euler(q)[2]
+        psi = quat_to_euler(q)[2]
         if self._psi_d is None:
             self._psi_d = psi
         st = Sticks(*sticks)
@@ -212,11 +222,11 @@ class EquivalentAutopilot:
 
         # ---- attitude loop ----------------------------------------------------------
         r_cmd = yaw_st * lim.max_yaw_rate
-        self._psi_d = _rot.wrap_pi(self._psi_d + r_cmd * dt)
-        err = _rot.wrap_pi(self._psi_d - psi)
+        self._psi_d = _wrap_pi(self._psi_d + r_cmd * dt)
+        err = _wrap_pi(self._psi_d - psi)
         err_max = np.deg2rad(ap.yaw_error_max_deg)
         err = float(np.clip(err, -err_max, err_max))
-        self._psi_d = _rot.wrap_pi(psi + err)
+        self._psi_d = _wrap_pi(psi + err)
 
         z_b = -f_ned / f_norm
         x_c = np.array([np.cos(self._psi_d), np.sin(self._psi_d), 0.0])
@@ -224,7 +234,7 @@ class EquivalentAutopilot:
         y_b /= np.linalg.norm(y_b)
         x_b = np.cross(y_b, z_b)
         r_des = np.column_stack([x_b, y_b, z_b])
-        e_r = 0.5 * _rot.vee(r_des.T @ rot - rot.T @ r_des)
+        e_r = 0.5 * _vee(r_des.T @ rot - rot.T @ r_des)
         k_att = np.array([ap.att_bw, ap.att_bw, ap.att_yaw_bw])
         omega_cmd = -k_att * e_r + rot.T @ np.array([0.0, 0.0, r_cmd])
         # the yaw-rate command (feed-forward + heading error) never exceeds the mode limit
