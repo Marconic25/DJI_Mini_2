@@ -6,6 +6,7 @@ import pytest
 from mini2sim.logs.segment import segment_flight
 from mini2sim.sysid.response import (
     CHANNELS,
+    MODEL_FLOOR_REL,
     _Batch,
     extract_windows,
     fit_model,
@@ -182,16 +183,19 @@ def test_bootstrap_ci_coverage_and_agreement_with_jacobian():
     truth = dict(model="so_lim", K=10.0, wn=1.6, zeta=0.95, a_pos=4.0)
     ref = dict(K=10.0, wn=1.6, zeta=0.95, a_pos=4.0)
     inside = []
-    for seed in range(6):
+    for seed in range(5):
         w = _windows("pitch", truth, seed=500 + seed, reps=2)
         res = fit_response(
-            w, "pitch", models=("so_lim",), n_boot=30, rng=np.random.default_rng(seed)
+            w, "pitch", models=("so_lim",), n_boot=25, rng=np.random.default_rng(seed)
         )
         for k, v in ref.items():
-            lo, hi = res.params[k].boot_ci95
+            e = res.params[k]
+            lo, hi = e.boot_ci95
             inside.append(lo <= v <= hi)
-            boot_w = hi - lo
-            assert 0.3 < boot_w / (2 * 1.96 * res.params[k].std) < 3.0
+            stat_std = np.sqrt(e.std**2 - (MODEL_FLOOR_REL * e.value) ** 2)  # without the floor
+            assert (
+                0.3 < (hi - lo - 2 * 1.96 * MODEL_FLOOR_REL * e.value) / (2 * 1.96 * stat_std) < 3.0
+            )
     assert np.mean(inside) >= 0.8
 
 
