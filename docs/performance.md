@@ -92,8 +92,16 @@ below 10 % of the 95 % interval width; `sensitivity()` gives Spearman rank corre
 from mini2sim.vehicle import load_params
 from mini2sim.perf import PerfAnalysis, analyze_performance, TrimModel
 from mini2sim.montecarlo import ASSUMED, dispersions_from_dict, run_monte_carlo
+
 p = load_params()
-mc = run_monte_carlo(p, dispersions_from_dict({k: "assumed" for k in ASSUMED}, p), PerfAnalysis(), n=1000, seed=0, workers=2)
+mc = run_monte_carlo(
+    p,
+    dispersions_from_dict({k: "assumed" for k in ASSUMED}, p),
+    PerfAnalysis(),
+    n=1000,
+    seed=0,
+    workers=2,
+)
 print(mc.summary().loc[["v_best_endurance", "v_best_range"]])
 ```
 
