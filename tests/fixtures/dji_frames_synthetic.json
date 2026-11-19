@@ -1,0 +1,948 @@
+{
+ "_comment": "SYNTHETIC hand-written fixture mimicking the dji-log-parser 0.5.7 'frames' JSON structure (camelCase serde names). Not produced by dji-log-parser; values chosen for hand-computed expectations in tests/logs/test_dji_adapter.py.",
+ "version": 13,
+ "details": {
+  "totalTime": 0.8,
+  "totalDistance": 0.0,
+  "maxHeight": 12.3,
+  "aircraftName": "Mini 2",
+  "appPlatform": "Android"
+ },
+ "frames": [
+  {
+   "custom": {
+    "dateTime": "2025-05-01T10:00:00Z"
+   },
+   "osd": {
+    "flyTime": 0.0,
+    "latitude": 47.0,
+    "longitude": 8.0,
+    "height": 0.0,
+    "heightMax": 0.0,
+    "vpsHeight": 0.0,
+    "altitude": 400.0,
+    "xSpeed": 0,
+    "xSpeedMax": 0,
+    "ySpeed": 0,
+    "ySpeedMax": 0,
+    "zSpeed": 0,
+    "zSpeedMax": 0,
+    "pitch": 0,
+    "roll": 0,
+    "yaw": 0,
+    "flycState": "EngineStart",
+    "flycCommand": null,
+    "flightAction": "None",
+    "isGpdUsed": true,
+    "nonGpsCause": "AlreadyUsing",
+    "gpsNum": 12,
+    "gpsLevel": 5,
+    "droneType": "Mini2",
+    "isSwaveWork": false,
+    "waveError": false,
+    "goHomeStatus": "Standby",
+    "batteryType": "NonSmart",
+    "isOnGround": true,
+    "isMotorOn": false,
+    "isMotorBlocked": false,
+    "isImuPreheated": true,
+    "isCompassError": false,
+    "isVisionUsed": false,
+    "voltageWarning": 0
+   },
+   "gimbal": {
+    "mode": "FreeMode",
+    "pitch": -5.0,
+    "roll": 0.0,
+    "yaw": 0.0
+   },
+   "camera": {
+    "isPhoto": false,
+    "isVideo": false
+   },
+   "rc": {
+    "downlinkSignal": null,
+    "uplinkSignal": null,
+    "aileron": 0,
+    "elevator": 0,
+    "throttle": 0,
+    "rudder": 0
+   },
+   "battery": {
+    "chargeLevel": 0,
+    "voltage": 0.0,
+    "current": 0.0,
+    "currentCapacity": 2000,
+    "fullCapacity": 2250,
+    "cellNum": 2,
+    "isCellVoltageEstimated": false,
+    "cellVoltages": [
+     0.0,
+     0.0
+    ],
+    "temperature": 0.0
+   },
+   "home": {
+    "latitude": 47.0,
+    "longitude": 8.0,
+    "altitude": 400.0,
+    "isHomeRecord": false,
+    "goHomeHeight": 30
+   },
+   "app": {
+    "tip": "",
+    "warn": ""
+   }
+  },
+  {
+   "custom": {
+    "dateTime": "2025-05-01T10:00:00Z"
+   },
+   "osd": {
+    "flyTime": 0.0,
+    "latitude": 47.0,
+    "longitude": 8.0,
+    "height": 0.0,
+    "heightMax": 0.0,
+    "vpsHeight": 0.0,
+    "altitude": 400.0,
+    "xSpeed": 0,
+    "xSpeedMax": 0,
+    "ySpeed": 0,
+    "ySpeedMax": 0,
+    "zSpeed": 0,
+    "zSpeedMax": 0,
+    "pitch": 0,
+    "roll": 0,
+    "yaw": 0,
+    "flycState": "EngineStart",
+    "flycCommand": null,
+    "flightAction": "None",
+    "isGpdUsed": true,
+    "nonGpsCause": "AlreadyUsing",
+    "gpsNum": 12,
+    "gpsLevel": 5,
+    "droneType": "Mini2",
+    "isSwaveWork": false,
+    "waveError": false,
+    "goHomeStatus": "Standby",
+    "batteryType": "NonSmart",
+    "isOnGround": true,
+    "isMotorOn": false,
+    "isMotorBlocked": false,
+    "isImuPreheated": true,
+    "isCompassError": false,
+    "isVisionUsed": false,
+    "voltageWarning": 0
+   },
+   "gimbal": {
+    "mode": "FreeMode",
+    "pitch": -5.0,
+    "roll": 0.0,
+    "yaw": 0.0
+   },
+   "camera": {
+    "isPhoto": false,
+    "isVideo": false
+   },
+   "rc": {
+    "downlinkSignal": null,
+    "uplinkSignal": null,
+    "aileron": 1024,
+    "elevator": 1024,
+    "throttle": 1024,
+    "rudder": 1024
+   },
+   "battery": {
+    "chargeLevel": 88,
+    "voltage": 7.8,
+    "current": 0.0,
+    "currentCapacity": 2000,
+    "fullCapacity": 2250,
+    "cellNum": 2,
+    "isCellVoltageEstimated": false,
+    "cellVoltages": [
+     3.9,
+     3.9
+    ],
+    "temperature": 25.0
+   },
+   "home": {
+    "latitude": 47.0,
+    "longitude": 8.0,
+    "altitude": 400.0,
+    "isHomeRecord": true,
+    "goHomeHeight": 30
+   },
+   "app": {
+    "tip": "",
+    "warn": ""
+   }
+  },
+  {
+   "custom": {
+    "dateTime": "2025-05-01T10:00:00Z"
+   },
+   "osd": {
+    "flyTime": 0.1,
+    "latitude": 47.0,
+    "longitude": 8.0,
+    "height": 0.0,
+    "heightMax": 0.0,
+    "vpsHeight": 0.0,
+    "altitude": 400.0,
+    "xSpeed": 0,
+    "xSpeedMax": 0,
+    "ySpeed": 0,
+    "ySpeedMax": 0,
+    "zSpeed": 0,
+    "zSpeedMax": 0,
+    "pitch": 0,
+    "roll": 0,
+    "yaw": 10.0,
+    "flycState": "AssistedTakeoff",
+    "flycCommand": null,
+    "flightAction": "None",
+    "isGpdUsed": true,
+    "nonGpsCause": "AlreadyUsing",
+    "gpsNum": 12,
+    "gpsLevel": 5,
+    "droneType": "Mini2",
+    "isSwaveWork": false,
+    "waveError": false,
+    "goHomeStatus": "Standby",
+    "batteryType": "NonSmart",
+    "isOnGround": true,
+    "isMotorOn": true,
+    "isMotorBlocked": false,
+    "isImuPreheated": true,
+    "isCompassError": false,
+    "isVisionUsed": false,
+    "voltageWarning": 0
+   },
+   "gimbal": {
+    "mode": "FreeMode",
+    "pitch": -5.0,
+    "roll": 0.0,
+    "yaw": 0.0
+   },
+   "camera": {
+    "isPhoto": false,
+    "isVideo": false
+   },
+   "rc": {
+    "downlinkSignal": null,
+    "uplinkSignal": null,
+    "aileron": 1024,
+    "elevator": 1024,
+    "throttle": 1024,
+    "rudder": 1024
+   },
+   "battery": {
+    "chargeLevel": 88,
+    "voltage": 7.8,
+    "current": 2.0,
+    "currentCapacity": 2000,
+    "fullCapacity": 2250,
+    "cellNum": 2,
+    "isCellVoltageEstimated": false,
+    "cellVoltages": [
+     3.9,
+     3.9
+    ],
+    "temperature": 25.0
+   },
+   "home": {
+    "latitude": 47.0,
+    "longitude": 8.0,
+    "altitude": 400.0,
+    "isHomeRecord": true,
+    "goHomeHeight": 30
+   },
+   "app": {
+    "tip": "",
+    "warn": ""
+   }
+  },
+  {
+   "custom": {
+    "dateTime": "2025-05-01T10:00:00Z"
+   },
+   "osd": {
+    "flyTime": 0.2,
+    "latitude": 47.0,
+    "longitude": 8.0,
+    "height": 0.5,
+    "heightMax": 0.5,
+    "vpsHeight": 0.0,
+    "altitude": 400.5,
+    "xSpeed": 0.0,
+    "xSpeedMax": 0.0,
+    "ySpeed": 0.0,
+    "ySpeedMax": 0.0,
+    "zSpeed": -0.5,
+    "zSpeedMax": -0.5,
+    "pitch": -0.3,
+    "roll": 0.2,
+    "yaw": 10.0,
+    "flycState": "GPSAtti",
+    "flycCommand": null,
+    "flightAction": "None",
+    "isGpdUsed": true,
+    "nonGpsCause": "AlreadyUsing",
+    "gpsNum": 12,
+    "gpsLevel": 5,
+    "droneType": "Mini2",
+    "isSwaveWork": false,
+    "waveError": false,
+    "goHomeStatus": "Standby",
+    "batteryType": "NonSmart",
+    "isOnGround": false,
+    "isMotorOn": true,
+    "isMotorBlocked": false,
+    "isImuPreheated": true,
+    "isCompassError": false,
+    "isVisionUsed": false,
+    "voltageWarning": 0
+   },
+   "gimbal": {
+    "mode": "FreeMode",
+    "pitch": -5.0,
+    "roll": 0.0,
+    "yaw": 0.0
+   },
+   "camera": {
+    "isPhoto": false,
+    "isVideo": false
+   },
+   "rc": {
+    "downlinkSignal": null,
+    "uplinkSignal": null,
+    "aileron": 1024,
+    "elevator": 1024,
+    "throttle": 1024,
+    "rudder": 1024
+   },
+   "battery": {
+    "chargeLevel": 88,
+    "voltage": 7.7,
+    "current": 3.5,
+    "currentCapacity": 2000,
+    "fullCapacity": 2250,
+    "cellNum": 2,
+    "isCellVoltageEstimated": false,
+    "cellVoltages": [
+     3.85,
+     3.85
+    ],
+    "temperature": 25.0
+   },
+   "home": {
+    "latitude": 47.0,
+    "longitude": 8.0,
+    "altitude": 400.0,
+    "isHomeRecord": true,
+    "goHomeHeight": 30
+   },
+   "app": {
+    "tip": "",
+    "warn": ""
+   }
+  },
+  {
+   "custom": {
+    "dateTime": "2025-05-01T10:00:00Z"
+   },
+   "osd": {
+    "flyTime": 0.3,
+    "latitude": 47.001,
+    "longitude": 8.0,
+    "height": 12.3,
+    "heightMax": 12.3,
+    "vpsHeight": 0.0,
+    "altitude": 412.3,
+    "xSpeed": 3.2,
+    "xSpeedMax": 3.2,
+    "ySpeed": -1.5,
+    "ySpeedMax": -1.5,
+    "zSpeed": -2.0,
+    "zSpeedMax": -2.0,
+    "pitch": -12.5,
+    "roll": 7.5,
+    "yaw": 170.0,
+    "flycState": "GPSSport",
+    "flycCommand": null,
+    "flightAction": "None",
+    "isGpdUsed": true,
+    "nonGpsCause": "AlreadyUsing",
+    "gpsNum": 14,
+    "gpsLevel": 5,
+    "droneType": "Mini2",
+    "isSwaveWork": false,
+    "waveError": false,
+    "goHomeStatus": "Standby",
+    "batteryType": "NonSmart",
+    "isOnGround": false,
+    "isMotorOn": true,
+    "isMotorBlocked": false,
+    "isImuPreheated": true,
+    "isCompassError": false,
+    "isVisionUsed": false,
+    "voltageWarning": 0
+   },
+   "gimbal": {
+    "mode": "FreeMode",
+    "pitch": -5.0,
+    "roll": 0.0,
+    "yaw": 0.0
+   },
+   "camera": {
+    "isPhoto": false,
+    "isVideo": false
+   },
+   "rc": {
+    "downlinkSignal": null,
+    "uplinkSignal": null,
+    "aileron": 1684,
+    "elevator": 364,
+    "throttle": 1354,
+    "rudder": 859
+   },
+   "battery": {
+    "chargeLevel": 87,
+    "voltage": 7.6,
+    "current": 4.5,
+    "currentCapacity": 2000,
+    "fullCapacity": 2250,
+    "cellNum": 2,
+    "isCellVoltageEstimated": false,
+    "cellVoltages": [
+     3.8,
+     3.8
+    ],
+    "temperature": 26.0
+   },
+   "home": {
+    "latitude": 47.0,
+    "longitude": 8.0,
+    "altitude": 400.0,
+    "isHomeRecord": true,
+    "goHomeHeight": 30
+   },
+   "app": {
+    "tip": "",
+    "warn": ""
+   }
+  },
+  {
+   "custom": {
+    "dateTime": "2025-05-01T10:00:00Z"
+   },
+   "osd": {
+    "flyTime": 0.4,
+    "latitude": 47.001,
+    "longitude": 8.001,
+    "height": 12.3,
+    "heightMax": 12.3,
+    "vpsHeight": 0.0,
+    "altitude": 412.3,
+    "xSpeed": 0.0,
+    "xSpeedMax": 0.0,
+    "ySpeed": 1.0,
+    "ySpeedMax": 1.0,
+    "zSpeed": 0.0,
+    "zSpeedMax": 0.0,
+    "pitch": 0.0,
+    "roll": 0.0,
+    "yaw": 190.0,
+    "flycState": "GPSBlake",
+    "flycCommand": null,
+    "flightAction": "None",
+    "isGpdUsed": true,
+    "nonGpsCause": "AlreadyUsing",
+    "gpsNum": 14,
+    "gpsLevel": 5,
+    "droneType": "Mini2",
+    "isSwaveWork": false,
+    "waveError": false,
+    "goHomeStatus": "Standby",
+    "batteryType": "NonSmart",
+    "isOnGround": false,
+    "isMotorOn": true,
+    "isMotorBlocked": false,
+    "isImuPreheated": true,
+    "isCompassError": false,
+    "isVisionUsed": false,
+    "voltageWarning": 0
+   },
+   "gimbal": {
+    "mode": "FreeMode",
+    "pitch": -5.0,
+    "roll": 0.0,
+    "yaw": 0.0
+   },
+   "camera": {
+    "isPhoto": false,
+    "isVideo": false
+   },
+   "rc": {
+    "downlinkSignal": null,
+    "uplinkSignal": null,
+    "aileron": 1684,
+    "elevator": 364,
+    "throttle": 1024,
+    "rudder": 1684
+   },
+   "battery": {
+    "chargeLevel": 87,
+    "voltage": 7.6,
+    "current": 4.4,
+    "currentCapacity": 2000,
+    "fullCapacity": 2250,
+    "cellNum": 2,
+    "isCellVoltageEstimated": false,
+    "cellVoltages": [
+     3.8,
+     3.8
+    ],
+    "temperature": 26.0
+   },
+   "home": {
+    "latitude": 47.0,
+    "longitude": 8.0,
+    "altitude": 400.0,
+    "isHomeRecord": true,
+    "goHomeHeight": 30
+   },
+   "app": {
+    "tip": "",
+    "warn": ""
+   }
+  },
+  {
+   "custom": {
+    "dateTime": "2025-05-01T10:00:00Z"
+   },
+   "osd": {
+    "flyTime": 0.5,
+    "latitude": 47.001,
+    "longitude": 8.001,
+    "height": 12.3,
+    "heightMax": 12.3,
+    "vpsHeight": 0.0,
+    "altitude": 412.3,
+    "xSpeed": 0.0,
+    "xSpeedMax": 0.0,
+    "ySpeed": 0.0,
+    "ySpeedMax": 0.0,
+    "zSpeed": 0.0,
+    "zSpeedMax": 0.0,
+    "pitch": 0.0,
+    "roll": 0.0,
+    "yaw": -170.0,
+    "flycState": "Cinematic",
+    "flycCommand": null,
+    "flightAction": "None",
+    "isGpdUsed": true,
+    "nonGpsCause": "AlreadyUsing",
+    "gpsNum": 14,
+    "gpsLevel": 5,
+    "droneType": "Mini2",
+    "isSwaveWork": false,
+    "waveError": false,
+    "goHomeStatus": "Standby",
+    "batteryType": "NonSmart",
+    "isOnGround": false,
+    "isMotorOn": true,
+    "isMotorBlocked": false,
+    "isImuPreheated": true,
+    "isCompassError": false,
+    "isVisionUsed": false,
+    "voltageWarning": 0
+   },
+   "gimbal": {
+    "mode": "FreeMode",
+    "pitch": -5.0,
+    "roll": 0.0,
+    "yaw": 0.0
+   },
+   "camera": {
+    "isPhoto": false,
+    "isVideo": false
+   },
+   "rc": {
+    "downlinkSignal": null,
+    "uplinkSignal": null,
+    "aileron": 1057,
+    "elevator": 1024,
+    "throttle": 1024,
+    "rudder": 991
+   },
+   "battery": {
+    "chargeLevel": 87,
+    "voltage": 7.6,
+    "current": 4.4,
+    "currentCapacity": 2000,
+    "fullCapacity": 2250,
+    "cellNum": 2,
+    "isCellVoltageEstimated": false,
+    "cellVoltages": [
+     3.8,
+     3.8
+    ],
+    "temperature": 26.0
+   },
+   "home": {
+    "latitude": 47.0,
+    "longitude": 8.0,
+    "altitude": 400.0,
+    "isHomeRecord": true,
+    "goHomeHeight": 30
+   },
+   "app": {
+    "tip": "",
+    "warn": ""
+   }
+  },
+  {
+   "custom": {
+    "dateTime": "2025-05-01T10:00:00Z"
+   },
+   "osd": {
+    "flyTime": 0.6,
+    "latitude": 47.001,
+    "longitude": 8.001,
+    "height": 12.3,
+    "heightMax": 12.3,
+    "vpsHeight": 0.0,
+    "altitude": 412.3,
+    "xSpeed": 0.0,
+    "xSpeedMax": 0.0,
+    "ySpeed": 0.0,
+    "ySpeedMax": 0.0,
+    "zSpeed": 0.0,
+    "zSpeedMax": 0.0,
+    "pitch": 0.0,
+    "roll": 0.0,
+    "yaw": -170.0,
+    "flycState": 99,
+    "flycCommand": null,
+    "flightAction": "None",
+    "isGpdUsed": true,
+    "nonGpsCause": "AlreadyUsing",
+    "gpsNum": 14,
+    "gpsLevel": 5,
+    "droneType": "Mini2",
+    "isSwaveWork": false,
+    "waveError": false,
+    "goHomeStatus": "Standby",
+    "batteryType": "NonSmart",
+    "isOnGround": false,
+    "isMotorOn": true,
+    "isMotorBlocked": false,
+    "isImuPreheated": true,
+    "isCompassError": false,
+    "isVisionUsed": false,
+    "voltageWarning": 0
+   },
+   "gimbal": {
+    "mode": "FreeMode",
+    "pitch": -5.0,
+    "roll": 0.0,
+    "yaw": 0.0
+   },
+   "camera": {
+    "isPhoto": false,
+    "isVideo": false
+   },
+   "rc": {
+    "downlinkSignal": null,
+    "uplinkSignal": null,
+    "aileron": 1024,
+    "elevator": 1024,
+    "throttle": 1024,
+    "rudder": 1024
+   },
+   "battery": {
+    "chargeLevel": 87,
+    "voltage": 7.6,
+    "current": 4.4,
+    "currentCapacity": 2000,
+    "fullCapacity": 2250,
+    "cellNum": 2,
+    "isCellVoltageEstimated": false,
+    "cellVoltages": [
+     3.8,
+     3.8
+    ],
+    "temperature": 26.0
+   },
+   "home": {
+    "latitude": 47.0,
+    "longitude": 8.0,
+    "altitude": 400.0,
+    "isHomeRecord": true,
+    "goHomeHeight": 30
+   },
+   "app": {
+    "tip": "",
+    "warn": ""
+   }
+  },
+  {
+   "custom": {
+    "dateTime": "2025-05-01T10:00:00Z"
+   },
+   "osd": {
+    "flyTime": 0.45,
+    "latitude": 47.001,
+    "longitude": 8.001,
+    "height": 12.3,
+    "heightMax": 12.3,
+    "vpsHeight": 0.0,
+    "altitude": 412.3,
+    "xSpeed": 0.0,
+    "xSpeedMax": 0.0,
+    "ySpeed": 0.0,
+    "ySpeedMax": 0.0,
+    "zSpeed": 0.0,
+    "zSpeedMax": 0.0,
+    "pitch": 0.0,
+    "roll": 0.0,
+    "yaw": -170.0,
+    "flycState": "GPSAtti",
+    "flycCommand": null,
+    "flightAction": "None",
+    "isGpdUsed": true,
+    "nonGpsCause": "AlreadyUsing",
+    "gpsNum": 14,
+    "gpsLevel": 5,
+    "droneType": "Mini2",
+    "isSwaveWork": false,
+    "waveError": false,
+    "goHomeStatus": "Standby",
+    "batteryType": "NonSmart",
+    "isOnGround": false,
+    "isMotorOn": true,
+    "isMotorBlocked": false,
+    "isImuPreheated": true,
+    "isCompassError": false,
+    "isVisionUsed": false,
+    "voltageWarning": 0
+   },
+   "gimbal": {
+    "mode": "FreeMode",
+    "pitch": -5.0,
+    "roll": 0.0,
+    "yaw": 0.0
+   },
+   "camera": {
+    "isPhoto": false,
+    "isVideo": false
+   },
+   "rc": {
+    "downlinkSignal": null,
+    "uplinkSignal": null,
+    "aileron": 1024,
+    "elevator": 1024,
+    "throttle": 1024,
+    "rudder": 1024
+   },
+   "battery": {
+    "chargeLevel": 87,
+    "voltage": 7.6,
+    "current": 4.4,
+    "currentCapacity": 2000,
+    "fullCapacity": 2250,
+    "cellNum": 2,
+    "isCellVoltageEstimated": false,
+    "cellVoltages": [
+     3.8,
+     3.8
+    ],
+    "temperature": 26.0
+   },
+   "home": {
+    "latitude": 47.0,
+    "longitude": 8.0,
+    "altitude": 400.0,
+    "isHomeRecord": true,
+    "goHomeHeight": 30
+   },
+   "app": {
+    "tip": "",
+    "warn": ""
+   }
+  },
+  {
+   "custom": {
+    "dateTime": "2025-05-01T10:00:00Z"
+   },
+   "osd": {
+    "flyTime": 0.7,
+    "latitude": 47.001,
+    "longitude": 8.001,
+    "height": 12.3,
+    "heightMax": 12.3,
+    "vpsHeight": 0.0,
+    "altitude": 412.3,
+    "xSpeed": 0.0,
+    "xSpeedMax": 0.0,
+    "ySpeed": 0.0,
+    "ySpeedMax": 0.0,
+    "zSpeed": 0.0,
+    "zSpeedMax": 0.0,
+    "pitch": 0.0,
+    "roll": 0.0,
+    "yaw": -170.0,
+    "flycState": "GPSAtti",
+    "flycCommand": null,
+    "flightAction": "None",
+    "isGpdUsed": true,
+    "nonGpsCause": "AlreadyUsing",
+    "gpsNum": 14,
+    "gpsLevel": 5,
+    "droneType": "Mini2",
+    "isSwaveWork": false,
+    "waveError": false,
+    "goHomeStatus": "Standby",
+    "batteryType": "NonSmart",
+    "isOnGround": false,
+    "isMotorOn": true,
+    "isMotorBlocked": false,
+    "isImuPreheated": true,
+    "isCompassError": false,
+    "isVisionUsed": false,
+    "voltageWarning": 0
+   },
+   "gimbal": {
+    "mode": "FreeMode",
+    "pitch": -5.0,
+    "roll": 0.0,
+    "yaw": 0.0
+   },
+   "camera": {
+    "isPhoto": false,
+    "isVideo": false
+   },
+   "rc": {
+    "downlinkSignal": null,
+    "uplinkSignal": null,
+    "aileron": 1024,
+    "elevator": 1024,
+    "throttle": 1024,
+    "rudder": 1024
+   },
+   "battery": {
+    "chargeLevel": 86,
+    "voltage": 7.5,
+    "current": 4.0,
+    "currentCapacity": 2000,
+    "fullCapacity": 2250,
+    "cellNum": 2,
+    "isCellVoltageEstimated": false,
+    "cellVoltages": [
+     3.75,
+     3.75
+    ],
+    "temperature": 26.0
+   },
+   "home": {
+    "latitude": 47.0,
+    "longitude": 8.0,
+    "altitude": 400.0,
+    "isHomeRecord": true,
+    "goHomeHeight": 30
+   },
+   "app": {
+    "tip": "",
+    "warn": ""
+   }
+  },
+  {
+   "custom": {
+    "dateTime": "2025-05-01T10:00:00Z"
+   },
+   "osd": {
+    "flyTime": 0.8,
+    "latitude": 47.001,
+    "longitude": 8.001,
+    "height": 0.0,
+    "heightMax": 0.0,
+    "vpsHeight": 0.0,
+    "altitude": 400.0,
+    "xSpeed": 0.0,
+    "xSpeedMax": 0.0,
+    "ySpeed": 0.0,
+    "ySpeedMax": 0.0,
+    "zSpeed": 0.0,
+    "zSpeedMax": 0.0,
+    "pitch": 0.0,
+    "roll": 0.0,
+    "yaw": -170.0,
+    "flycState": "AutoLanding",
+    "flycCommand": null,
+    "flightAction": "None",
+    "isGpdUsed": true,
+    "nonGpsCause": "AlreadyUsing",
+    "gpsNum": 14,
+    "gpsLevel": 5,
+    "droneType": "Mini2",
+    "isSwaveWork": false,
+    "waveError": false,
+    "goHomeStatus": "Standby",
+    "batteryType": "NonSmart",
+    "isOnGround": true,
+    "isMotorOn": false,
+    "isMotorBlocked": false,
+    "isImuPreheated": true,
+    "isCompassError": false,
+    "isVisionUsed": false,
+    "voltageWarning": 0
+   },
+   "gimbal": {
+    "mode": "FreeMode",
+    "pitch": -5.0,
+    "roll": 0.0,
+    "yaw": 0.0
+   },
+   "camera": {
+    "isPhoto": false,
+    "isVideo": false
+   },
+   "rc": {
+    "downlinkSignal": null,
+    "uplinkSignal": null,
+    "aileron": 1024,
+    "elevator": 1024,
+    "throttle": 1024,
+    "rudder": 1024
+   },
+   "battery": {
+    "chargeLevel": 86,
+    "voltage": 7.5,
+    "current": 1.0,
+    "currentCapacity": 2000,
+    "fullCapacity": 2250,
+    "cellNum": 2,
+    "isCellVoltageEstimated": false,
+    "cellVoltages": [
+     3.75,
+     3.75
+    ],
+    "temperature": 26.0
+   },
+   "home": {
+    "latitude": 47.0,
+    "longitude": 8.0,
+    "altitude": 400.0,
+    "isHomeRecord": true,
+    "goHomeHeight": 30
+   },
+   "app": {
+    "tip": "",
+    "warn": ""
+   }
+  }
+ ]
+}

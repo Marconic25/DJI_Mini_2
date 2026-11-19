@@ -1,0 +1,14 @@
+# Work package 2 (flight logs): additional requirements beyond the LOG-REQ-001..003 baseline.
+requirements:
+  - id: LOG-REQ-010
+    title: Exact geodetic to NED conversion
+    text: The geodetic to local NED conversion shall use the WGS-84 ellipsoid via ECEF (no flat-Earth approximation), reproduce a published reference example to 1 mm, and round-trip to better than 1e-6 m.
+    method: test
+    category: logs
+    status: baseline
+  - id: LOG-REQ-011
+    title: Pre-processing invariants
+    text: Pre-processing shall remove non-increasing time stamps, resample onto a uniform grid, interpolate attitude by SLERP without wrap artefacts at +-pi, and its zero-phase low-pass shall introduce no phase lag.
+    method: test
+    category: logs
+    status: baseline
