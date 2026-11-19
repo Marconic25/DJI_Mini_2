@@ -1,0 +1,34 @@
+# Work package 6b (performance analysis, Monte Carlo, simulator speed-up).
+requirements:
+  - id: PERF-REQ-002
+    title: Trim solver agrees with the time-domain simulation
+    text: The steady level-flight and steady-climb trim solver (pitch, rotor speeds, electrical power) shall agree with the steady state reached by the closed-loop time-domain simulation within 2 % at the checked airspeeds, flight-path angles and air densities.
+    method: test
+    category: performance
+    status: baseline
+    rationale: The performance curves are computed from the trim solver, not by flying every point; this ties them to the simulator that is validated against flight data.
+  - id: PERF-REQ-003
+    title: Monte Carlo reproducibility and convergence
+    text: A Monte Carlo run shall be bit-reproducible for a given seed independent of the number of worker processes, shall report mean, standard deviation and 2.5/97.5 percentiles with bootstrap confidence intervals, and the percentile estimates shall be stable (change by less than 2 % of the 95 % interval width between n/2 and n samples) at the sample size used for the reported performance numbers.
+    method: test
+    category: performance
+    status: baseline
+  - id: PERF-REQ-004
+    title: Performance physical consistency
+    text: The power-required curve shall decompose into induced, profile and parasitic parts that sum to the rotor power, its minimum shall lie at a positive airspeed below the best-range speed, the best-range speed shall be the tangent from the origin (and the tangent from the headwind point with wind), and endurance and range shall follow from the usable battery energy.
+    method: test
+    category: performance
+    status: baseline
+  - id: PERF-REQ-005
+    title: Wind penetration and climb capability
+    text: The wind-penetration limit per flight mode and the maximum climb rate shall be computed from the force model with the mode tilt limit and the rotor speed limit, the time-domain simulation shall reproduce the loss of ground speed in a headwind at the computed limit, and the available climb rate shall be reported against the mode limit.
+    method: test
+    category: performance
+    status: baseline
+  - id: SIM-REQ-039
+    title: Scalar autopilot and mixer equal the NumPy reference
+    text: The scalar-arithmetic implementations of the equivalent autopilot step and of the mixer allocation shall reproduce the original NumPy implementation to 1e-12 (relative) on random states, sticks, modes and densities, including mixer saturation branches and hold logic, with identical algorithm and API.
+    method: test
+    category: simulation
+    status: baseline
+    rationale: Speed-up refactoring (about 3x faster controller) must not change behaviour.
