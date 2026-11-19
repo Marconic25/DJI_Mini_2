@@ -145,6 +145,20 @@ class EquivalentAutopilot:
         """Horizontal velocity-loop integrator (NED) [m]."""
         return np.array([self._ivh0, self._ivh1])
 
+    def set_velocity_integrators(self, int_v_h, int_v_d: float) -> None:
+        """Seed the velocity-loop integrators (e.g. warm start for windowed replay).
+
+        Parameters
+        ----------
+        int_v_h : array_like, shape (2,)
+            Horizontal (N, E) velocity-loop integrator state [m].
+        int_v_d : float
+            Vertical velocity-loop integrator state [m].
+        """
+        self._ivh0 = float(int_v_h[0])
+        self._ivh1 = float(int_v_h[1])
+        self._int_v_d = float(int_v_d)
+
     @property
     def _int_rate(self) -> np.ndarray:
         """Body-rate loop integrators [rad]."""

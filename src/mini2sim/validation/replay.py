@@ -98,8 +98,10 @@ class WarmStartAutopilot(EquivalentAutopilot):
         a_cmd = -(rot @ f_body) / p.mass
         kp_h, ki_h = 2 * ap.vel_h_zeta * ap.vel_h_wn, ap.vel_h_wn**2
         kp_v, ki_v = 2 * ap.vel_v_zeta * ap.vel_v_wn, ap.vel_v_wn**2
-        self._int_v_h = (a_cmd[:2] + kp_h * v_ned[:2]) / ki_h
-        self._int_v_d = float((a_cmd[2] + kp_v * v_ned[2]) / ki_v)
+        self.set_velocity_integrators(
+            (a_cmd[:2] + kp_h * v_ned[:2]) / ki_h,
+            float((a_cmd[2] + kp_v * v_ned[2]) / ki_v),
+        )
 
 
 class _WarmVehicle(Mini2Vehicle):

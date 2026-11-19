@@ -131,6 +131,7 @@ def test_identified_dispersions_from_a_result_object():
         mass_kg=PARAMS.mass,
         drag=None,
         response={},
+        speed_gain={},
         battery=None,
         hover=None,
         parameters={"drag.cda_x": Estimate(0.0068, 0.0004)},
