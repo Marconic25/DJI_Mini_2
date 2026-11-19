@@ -24,7 +24,7 @@ dev = ["pytest>=8", "ruff>=0.5"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-mini2sim = ["**/*.yaml"]
+mini2sim = ["**/*.yaml", "verification/nesc/data/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
