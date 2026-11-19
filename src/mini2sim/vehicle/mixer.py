@@ -22,6 +22,7 @@ roll/pitch authority is never sacrificed for yaw.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -54,6 +55,11 @@ class Mixer:
         self.inverse = np.linalg.inv(self.matrix)
         self.omega_min = omega_min
         self.omega_max = omega_max
+        # scalar fast-path data
+        self._inv = self.inverse.tolist()
+        self._c = self.inverse[:, 0].tolist()
+        self._wmin2 = omega_min**2
+        self._wmax2 = omega_max**2
 
     def forward(self, thrusts: np.ndarray) -> np.ndarray:
         """Per-rotor thrusts -> ``[T, Mx, My, Mz]``."""
@@ -73,47 +79,51 @@ class Mixer:
         ``sigma = rho/rho0`` scales the effective ``kT`` (and ``kQ``) with density.
         """
         w = np.asarray(wrench, dtype=float)
-        tmin, tmax = self.thrust_limits(sigma)
-        inv = self.inverse
-        c = inv[:, 0]  # response to unit collective
-        d = inv[:, 1:3] @ w[1:3]  # roll/pitch part
-        e = inv[:, 3] * w[3]  # yaw part
-        t = w[0]
+        omega, thrusts, saturated, lam, mu = self.allocate_scalar(
+            float(w[0]), float(w[1]), float(w[2]), float(w[3]), sigma
+        )
+        return MixerResult(
+            np.array(omega), np.array(thrusts), bool(saturated), float(lam), float(mu)
+        )
+
+    def allocate_scalar(
+        self, t: float, mx: float, my: float, mz: float, sigma: float = 1.0
+    ) -> tuple[list[float], list[float], bool, float, float]:
+        """Scalar-arithmetic core of :meth:`allocate` (no NumPy per-call overhead).
+
+        Returns ``(omega_cmd, thrusts, saturated, yaw_scale, rp_scale)`` with plain
+        lists; the algorithm is identical to the NumPy formulation (SIM-REQ-039).
+        """
+        k = self.kt * sigma
+        tmin, tmax = k * self._wmin2, k * self._wmax2
+        inv = self._inv
+        c = self._c
+        d = [r[1] * mx + r[2] * my for r in inv]
+        e = [r[3] * mz for r in inv]
         mu, lam = 1.0, 1.0
-
-        def feasible(base: np.ndarray, tol: float = 1e-12) -> bool:
-            return bool(np.all(base >= tmin - tol) and np.all(base <= tmax + tol))
-
-        def max_scale(base: np.ndarray, delta: np.ndarray) -> float:
-            """Largest s in [0,1] with tmin <= base + s*delta <= tmax (0 if base infeasible)."""
-            s = 1.0
-            for b, dl in zip(base, delta, strict=True):
-                if dl > 0:
-                    s = min(s, (tmax - b) / dl)
-                elif dl < 0:
-                    s = min(s, (tmin - b) / dl)
-            return float(np.clip(s, 0.0, 1.0))
-
-        base = c * t + d
-        if feasible(base + e):
-            thrusts = base + e
+        tol = 1e-12
+        base = [ci * t + di for ci, di in zip(c, d, strict=True)]
+        full = [b + ei for b, ei in zip(base, e, strict=True)]
+        if _feasible(full, tmin, tmax, tol):
+            thrusts = full
         else:
-            if not feasible(base):
+            if not _feasible(base, tmin, tmax, tol):
                 # roll/pitch infeasible: shift the collective minimally, scale roll/pitch if needed
                 mu = self._rp_scale(d, c, tmin, tmax)
-                dd = mu * d
-                lo = np.max((tmin - dd) / c)
-                hi = np.min((tmax - dd) / c)
-                t_adj = float(np.clip(t, lo, hi)) if lo <= hi else 0.5 * (lo + hi)
-                base = c * t_adj + dd
-            lam = max_scale(base, e) if feasible(base) else 0.0
-            thrusts = np.clip(base + lam * e, tmin, tmax)
-        omega = np.sqrt(np.maximum(thrusts, 0.0) / (self.kt * sigma))
-        saturated = mu < 1.0 or lam < 1.0 or not np.isclose(self.forward(thrusts)[0], t)
-        return MixerResult(omega, thrusts, bool(saturated), float(lam), float(mu))
+                dd = [mu * di for di in d]
+                lo = max((tmin - x) / ci for x, ci in zip(dd, c, strict=True))
+                hi = min((tmax - x) / ci for x, ci in zip(dd, c, strict=True))
+                t_adj = min(max(t, lo), hi) if lo <= hi else 0.5 * (lo + hi)
+                base = [ci * t_adj + x for ci, x in zip(c, dd, strict=True)]
+            lam = _max_scale(base, e, tmin, tmax) if _feasible(base, tmin, tmax, tol) else 0.0
+            thrusts = [min(max(b + lam * ei, tmin), tmax) for b, ei in zip(base, e, strict=True)]
+        omega = [math.sqrt(max(x, 0.0) / k) for x in thrusts]
+        total = sum(thrusts)
+        saturated = mu < 1.0 or lam < 1.0 or abs(total - t) > 1e-8 + 1e-5 * abs(t)
+        return omega, thrusts, bool(saturated), float(lam), float(mu)
 
     @staticmethod
-    def _rp_scale(d: np.ndarray, c: np.ndarray, tmin: float, tmax: float) -> float:
+    def _rp_scale(d: list[float], c: list[float], tmin: float, tmax: float) -> float:
         """Largest roll/pitch scale for which a collective shift can make all rotors feasible.
 
         Need ``max_i (tmin - mu d_i)/c_i <= min_i (tmax - mu d_i)/c_i``; linear in ``mu``
@@ -121,8 +131,9 @@ class Mixer:
         """
 
         def ok(mu: float) -> bool:
-            dd = mu * d
-            return bool(np.max((tmin - dd) / c) <= np.min((tmax - dd) / c) + 1e-15)
+            lo = max((tmin - mu * di) / ci for di, ci in zip(d, c, strict=True))
+            hi = min((tmax - mu * di) / ci for di, ci in zip(d, c, strict=True))
+            return lo <= hi + 1e-15
 
         if ok(1.0):
             return 1.0
@@ -134,3 +145,22 @@ class Mixer:
             else:
                 hi = mid
         return lo
+
+
+def _feasible(base: list[float], tmin: float, tmax: float, tol: float) -> bool:
+    lo, hi = tmin - tol, tmax + tol
+    for b in base:
+        if b < lo or b > hi:
+            return False
+    return True
+
+
+def _max_scale(base: list[float], delta: list[float], tmin: float, tmax: float) -> float:
+    """Largest s in [0,1] with tmin <= base + s*delta <= tmax (0 if base infeasible)."""
+    s = 1.0
+    for b, dl in zip(base, delta, strict=True):
+        if dl > 0:
+            s = min(s, (tmax - b) / dl)
+        elif dl < 0:
+            s = min(s, (tmin - b) / dl)
+    return min(max(s, 0.0), 1.0)
