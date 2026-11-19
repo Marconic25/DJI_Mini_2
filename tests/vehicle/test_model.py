@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
+from mini2sim.core.quaternion import euler_to_quat
 from mini2sim.vehicle import Mini2Vehicle
-from mini2sim.vehicle import _rot as rot
 from mini2sim.vehicle.params import G0, RHO0
 
 VEH = Mini2Vehicle()
@@ -49,7 +49,7 @@ def test_wind_changes_only_relative_velocity():
 def test_wind_rotated_into_body_axes():
     w_h, _ = VEH.hover_trim()
     x = np.zeros(13)
-    x[6:10] = rot.quat_from_euler(0, 0, np.pi / 2)  # nose East
+    x[6:10] = euler_to_quat(0, 0, np.pi / 2)  # nose East
     f, _ = VEH.forces_moments(x, w_h, RHO0, wind_ned=np.array([5.0, 0.0, 0.0]))
     # North wind hits the left side of an East-facing vehicle: pushes body -y
     assert f[1] < 0 and abs(f[0]) < 1e-9

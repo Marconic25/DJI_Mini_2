@@ -1,0 +1,9 @@
+name: steps_pitch_N
+description: FT-02, pitch steps +-0.25/0.5/1.0 (4 s hold, 6 s rest) in Normal mode, calm air, 30 m.
+seed: 2
+initial: {height: 30.0, soc: 0.95}
+output_rate_hz: 10
+inputs:
+  - {do: hold, dur: 10.0, kind: hover, mode: N}
+  - {do: step, axis: rc_pitch, amps: [0.25, 0.5, 1.0], both_signs: true, dur: 4.0, rest: 6.0}
+  - {do: hold, dur: 4.0, kind: rest}
