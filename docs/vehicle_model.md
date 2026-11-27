@@ -20,6 +20,11 @@ Q_i = kQ sigma w_i^2
 dw_i/dt = (clip(w_cmd_i, w_min, w_max) - w_i) / tau_m
 ```
 
+**Rotor shaft power** (battery energy) is *not* `sum kQ w^3` any more: it comes from the single model in `vehicle/rotor_power.py`
+(Glauert induced power `kappa T v_i`, axial work `T V_a`, profile power `(1 - phi) kQ sigma w^3 (1 + k_mu mu^2)` with the hover calibration `phi`,
+vortex-ring and windmill blending in descent, no energy recovery). It is used by the simulator and the performance trim; equations in `performance.md` section 1.2.
+`kappa` (1.15) and `k_mu` (4.65) are rotor parameters, identified from the power curve (see `sysid.md`). At hover the model returns exactly `4 kQ sigma w_h^3`.
+
 Rotor force/moment about the CoM (thrust along `-z_b`, hubs at `r_i`):
 
 ```
@@ -65,6 +70,8 @@ Status: **S** = DJI public spec (unverified until checked), **D** = derived,
 | Ixx, Iyy, Izz | 3.65e-4, 5.43e-4, 8.23e-4 kg m^2 | D, ID | point-mass breakdown (sec. 3); Izz by bifilar pendulum |
 | kT | 6.22e-7 N/(rad/s)^2 | A, ID | `C_T,n = 0.10` -> `kT = C_T,n rho0 D^4/(4 pi^2)` |
 | kQ | 6.6e-9 N m/(rad/s)^2 | A, ID | hover figure of merit 0.45 |
+| kappa | 1.15 | A, ID | induced-power factor of the rotor power model (small rotors 1.1-1.3) |
+| k_mu | 4.65 | A, ID | profile-power growth `1 + k_mu mu^2` (Leishman ch. 5) |
 | tau_m | 0.030 s | A, ID | small-quad motor/ESC/prop lag |
 | w_min, w_max | 150, 1350 rad/s | A | thrust-to-weight ~1.9 at w_max |
 | CdA (x, y, z) | 0.0065, 0.0080, 0.0200 m^2 | A, ID | CD ~ 1 times frontal/side/top area |
@@ -82,7 +89,7 @@ Status: **S** = DJI public spec (unverified until checked), **D** = derived,
 
 What is identified later (WP5): kT (hover), CdA and k_d (cruise legs, tilt vs airspeed),
 tau_m/loop bandwidths and mode accel limits (stick-step responses), drive efficiency and
-avionics power (power logs). Fixed: geometry, spin pattern, spec limits, battery energy.
+avionics power (power logs), kappa and k_mu (power versus airspeed). Fixed: geometry, spin pattern, spec limits, battery energy.
 
 ## 3. Inertia from a point-mass breakdown
 
@@ -104,7 +111,7 @@ Hover thrust per rotor 0.593 N; total disc area `A = 4 pi D^2/4 = 0.0445 m^2`.
 
 * hover speed 977 rad/s (9330 rpm); thrust margin at `w_max`: 91 % (req. >= 30 %)
 * induced velocity `v_i = sqrt(T/(2 rho A)) = 4.67 m/s`, ideal power `T v_i = 11.1 W`
-* shaft power `sum kQ w^3 = 24.6 W` -> **figure of merit 0.45** (typical 0.4-0.6 for small rotors)
+* shaft power at hover `sum kQ w^3 = 24.6 W` (the rotor power model is calibrated to return this at hover) -> **figure of merit 0.45** (typical 0.4-0.6 for small rotors)
 * electrical hover power `24.6/0.75 + 2.5 = 35.3 W` -> hover endurance 26.5 min at 90 % usable energy
 * The 31 min spec at ~17 kph implies an average power `17.32 Wh / 0.517 h = 33.5 W`;
   with the same efficiencies, shaft power 23.3 W, implied **FM <= 0.48** (forward flight needs
@@ -112,8 +119,8 @@ Hover thrust per rotor 0.593 N; total disc area `A = 4 pi D^2/4 = 0.0445 m^2`.
 
 ## 5. Known limitations
 
-* No ground effect, no vortex-ring state, no rotor inflow dynamics: the rotor is quasi-static
-  apart from the first-order motor lag; the optional axial-inflow correction is off by default.
+* No ground effect, no rotor inflow dynamics (the vortex-ring state only enters the power model as an empirical fit): the rotor is quasi-static
+  apart from the first-order motor lag; the optional axial-inflow correction of thrust is off by default (thrust does not depend on airspeed; only the power does).
 * No rotor gyroscopic/reaction inertia terms, no blade-flapping moment beyond the linear rotor drag.
 * Parasitic drag is axis-decoupled quadratic; no lift/pitching moment of the fuselage.
 * Single time constant for all motors; no battery voltage sag (motor speed limit constant).

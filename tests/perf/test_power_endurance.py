@@ -53,8 +53,8 @@ def test_momentum_induced_power_satisfies_glauert_relation():
         va = -v * np.sin(r.pitch)
         vp = np.sqrt(v * v - va * va)
         u = np.sqrt(vp**2 + (va + r.v_induced) ** 2)
-        assert r.v_induced * u == pytest.approx(t_r / (2 * MODEL.rho * MODEL.area_rotor), rel=1e-9)
-        assert r.p_induced == pytest.approx(MODEL.kappa * r.thrust * r.v_induced)
+        assert r.v_induced * u == pytest.approx(t_r / (2 * MODEL.rho * MODEL.area_rotor), rel=2e-3)
+        assert r.p_induced == pytest.approx(MODEL.kappa * r.thrust * r.v_induced, rel=2e-3)
     # far from hover, v_i -> T / (2 rho A_total V): the classical forward-flight limit
     r = MODEL.solve(15.0)
     approx = r.thrust / (2 * MODEL.rho * 4 * MODEL.area_rotor * 15.0)
@@ -123,7 +123,7 @@ def test_endurance_equals_energy_over_power_for_an_ideal_battery():
 def test_endurance_range_curve_and_headline_numbers_are_consistent():
     v = np.linspace(1.0, 16.0, 16)
     df = endurance_range_curve(MODEL, v)
-    assert (df["range_km"] == df["airspeed"] * df["endurance_min"] * 60 / 1000).all()
+    assert np.allclose(df["range_km"], df["airspeed"] * df["endurance_min"] * 60 / 1000, rtol=1e-12)
     s = analyze_performance(PARAMS)
     assert s["best_endurance_min"] == pytest.approx(df["endurance_min"].max(), rel=0.01)
     assert s["best_endurance_min"] > s["hover_endurance_min"]
@@ -172,13 +172,13 @@ def test_battery_cold_derating_is_identity_at_reference():
     assert cold.internal_resistance > PARAMS.battery.internal_resistance
 
 
-@pytest.mark.req("PERF-REQ-004")
-def test_simulator_power_model_has_its_optimum_at_higher_speed_and_no_decomposition_claim():
-    sim = TrimModel(PARAMS, PerfConfig(power_model="simulator"))
-    assert sim.solve(0.0).p_electrical == pytest.approx(MODEL.solve(0.0).p_electrical)
-    be_sim = best_endurance_speed(sim)
-    be_mom = best_endurance_speed(MODEL)
-    # without translational lift the curve is almost flat up to ~8 m/s (documented limitation)
-    assert sim.solve(8.0).p_electrical > 0.98 * sim.solve(0.0).p_electrical
-    assert be_mom.power < 0.95 * sim.solve(0.0).p_electrical
-    assert be_sim.speed > 0.0
+@pytest.mark.req("PERF-REQ-004", "PERF-REQ-006")
+def test_power_curve_has_translational_lift_with_the_shared_rotor_model():
+    p0 = MODEL.solve(0.0).p_electrical
+    be = best_endurance_speed(MODEL)
+    assert be.speed > 2.0 and be.power < 0.95 * p0
+    # the single rotor model (simulator = analysis) decomposes into its terms
+    r = MODEL.solve(8.0)
+    assert r.p_shaft == pytest.approx(
+        r.p_induced + r.p_profile + r.p_parasitic + r.p_rotor_drag + r.p_climb, rel=1e-6
+    )

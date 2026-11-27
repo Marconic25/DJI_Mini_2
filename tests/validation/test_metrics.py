@@ -76,8 +76,10 @@ def test_hover_power_and_endurance_of_nominal_vehicle():
     # 17.3 Wh * 0.8 / ~35 W -> about 24 min (less: internal resistance loss)
     assert 20 * 60 < e["endurance_s"] < 28 * 60
     assert e["soc_rate"] == pytest.approx(0.8 / e["endurance_s"])
-    # hovering tilted into a 4 m/s wind changes the power by well under 2 % (thrust 1/cos(3 deg))
-    assert metrics.hover_power(p, wind=(4.0, 0.0)) == pytest.approx(pw, rel=0.02)
+    # hovering over the ground in a 4 m/s wind flies at 4 m/s airspeed: translational lift of the
+    # shared rotor power model lowers the power (by less than 12 %, and never raises it)
+    pw_wind = metrics.hover_power(p, wind=(4.0, 0.0))
+    assert 0.88 * pw < pw_wind < pw
 
 
 def test_measured_hover_endurance_recovers_slope():

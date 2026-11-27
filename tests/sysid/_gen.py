@@ -56,11 +56,15 @@ class BatteryTruth:
     p3: float = 0.012  # W / (m/s)^3
     soc0: float = 0.97
     with_current: bool = True
+    #: optional air-speed -> electrical power [W] function replacing the polynomial
+    power_fn: object = None
 
     def ocv_at(self, soc):
         return sum(c * np.asarray(soc) ** k for k, c in enumerate(self.ocv))
 
     def power(self, v_air):
+        if self.power_fn is not None:
+            return np.vectorize(self.power_fn, otypes=[float])(v_air)
         return self.p0 + self.p2 * v_air**2 + self.p3 * v_air**3
 
 

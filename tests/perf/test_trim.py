@@ -34,10 +34,8 @@ def test_trim_hover_matches_vehicle_hover_numbers():
         r = model.solve(0.0)
         w_h, margin = veh.hover_trim(model.rho)
         assert r.omega == pytest.approx(w_h, rel=1e-9)
-        assert r.p_electrical_sim == pytest.approx(veh.electrical_power(w_h, model.rho), rel=1e-9)
+        assert r.p_electrical == pytest.approx(veh.electrical_power(w_h, model.rho), rel=1e-9)
         assert r.thrust_margin == pytest.approx(margin, rel=1e-9)
-        # the momentum power model is calibrated on the hover power of the force model
-        assert r.p_electrical == pytest.approx(r.p_electrical_sim, rel=1e-9)
     s = veh.hover_summary(RHO0)
     r0 = TrimModel(PARAMS).solve(0.0)
     assert r0.p_electrical == pytest.approx(s["p_electrical"], rel=1e-6)
@@ -102,17 +100,15 @@ CASES = [
 ]
 
 
-@pytest.mark.req("PERF-REQ-002")
+@pytest.mark.req("PERF-REQ-002", "PERF-REQ-006")
 @pytest.mark.parametrize("v,vz,mode,dt_k,hw", CASES)
 def test_trim_agrees_with_time_domain_simulation_within_2_percent(v, vz, mode, dt_k, hw):
     sim = _steady(v, vz, mode, dt_k, hw)
-    # trim in the simulator's own power model at the mean altitude of the averaging window
-    model = TrimModel(
-        PARAMS, PerfConfig(altitude_m=sim["alt"], delta_t=dt_k, power_model="simulator")
-    )
+    # trim at the mean altitude of the averaging window (same rotor power model as the simulator)
+    model = TrimModel(PARAMS, PerfConfig(altitude_m=sim["alt"], delta_t=dt_k))
     tr = model.solve(v, vz)
     assert sim["airspeed"] == pytest.approx(np.hypot(v, vz), rel=0.01)
     assert sim["tilt"] == pytest.approx(tr.tilt_deg, rel=0.02, abs=0.05)
     assert sim["omega"] == pytest.approx(tr.omega.mean(), rel=0.02)
-    assert sim["p_el"] == pytest.approx(tr.p_electrical_sim, rel=0.02)
+    assert sim["p_el"] == pytest.approx(tr.p_electrical, rel=0.02)
     assert isa_density(sim["alt"], dt_k) == pytest.approx(model.rho)
