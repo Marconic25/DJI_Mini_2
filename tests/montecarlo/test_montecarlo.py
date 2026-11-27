@@ -23,7 +23,7 @@ from mini2sim.montecarlo import (
     set_param,
     summarize,
 )
-from mini2sim.perf import PerfAnalysis, PerfConfig, analyze_performance
+from mini2sim.perf import PerfAnalysis, analyze_performance
 from mini2sim.sysid._common import Estimate
 from mini2sim.vehicle import Mini2Vehicle
 
@@ -86,7 +86,7 @@ def test_dispersions_from_dict_accepts_all_spec_forms():
             "aero.cda.0": est,
             "mass_properties.mass": 0.003,
             "battery.drive_efficiency": (0.03, 0.5, 0.9),
-            "perf.kappa": {"std": 0.02, "low": 1.05, "high": 1.3},
+            "rotor.kappa": {"std": 0.02, "low": 1.05, "high": 1.3},
         },
         PARAMS,
     )
@@ -97,7 +97,7 @@ def test_dispersions_from_dict_accepts_all_spec_forms():
         by["mass_properties.mass"].mean == PARAMS.mass and by["mass_properties.mass"].std == 0.003
     )
     assert (by["battery.drive_efficiency"].low, by["battery.drive_efficiency"].high) == (0.5, 0.9)
-    assert by["perf.kappa"].mean == PerfConfig().kappa and by["perf.kappa"].high == 1.3
+    assert by["rotor.kappa"].mean == PARAMS.rotor.kappa and by["rotor.kappa"].high == 1.3
     with pytest.raises(ValueError):
         dispersions_from_dict({"rotor.kt": "bogus"}, PARAMS)
 
@@ -247,7 +247,7 @@ def test_best_endurance_and_range_speeds_have_95_percent_intervals(perf_mc):
     assert 3.0 < be["mean"] < 10.0 and 9.0 < br["mean"] < 16.0
     # physical drivers of the endurance speed: drag area and rotor-drag raise power at speed
     sens = perf_mc.sensitivity("v_best_endurance")
-    assert sens["aero.cda.0"] < -0.2 and sens["perf.profile_mu_coeff"] < -0.1
+    assert sens["aero.cda.0"] < -0.2 and sens["rotor.k_mu"] < -0.1
 
 
 @pytest.mark.req("PERF-REQ-001", "PERF-REQ-003")

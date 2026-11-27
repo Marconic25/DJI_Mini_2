@@ -127,3 +127,18 @@ Aerodynamics: `F = -qbar S C_D v_air/|v_air|` with `v_air = v - omega_E x r`,
 `L = qbar S b (C_lp p b/2V + C_lr r b/2V)`, `M = qbar S c C_mq q c/2V`,
 `N = qbar S b (C_np p b/2V + C_nr r b/2V)`, `V >= 0.5 ft/s`. See
 `verification/nesc/README.md` for the comparison results.
+
+## 8. Rotor shaft power (`vehicle/rotor_power.py`)
+
+One model for the simulator's battery energy and the performance trim. Per rotor, `v_h = sqrt(T/(2 rho A))`, `V_a` and `V_p` the
+air-relative velocity components along and in the plane of the disc, `mu = V_p/(w R)`:
+
+```
+P_shaft = max(kappa T v_i + T V_a, 0) + (1 - phi) kQ sigma w^3 (1 + k_mu mu^2),     v_i = nu v_h
+nu sqrt(y^2 + (x + nu)^2) = 1        x = V_a/v_h, y = V_p/v_h      (Glauert, climb and forward flight)
+nu = 1 - 1.125 x - 1.372 x^2 - 1.718 x^3 - 0.655 x^4     vortex-ring fit, -2 <= x < 0, blended with the Glauert solution
+nu = -x/2 - sqrt(x^2/4 - 1)                              windmill brake, x < -2
+```
+
+`phi` makes the hover shaft power exactly `4 kQ sigma w_h^3`; there is no energy recovery. Details, parameters (`kappa`, `k_mu`)
+and use: `performance.md` section 1.2, `simulator.md` section 5; identification: `sysid.md`.

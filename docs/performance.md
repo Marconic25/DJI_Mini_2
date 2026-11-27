@@ -31,28 +31,43 @@ feeds back into the rotor drag (fixed point). `trim_residual` evaluates the full
 `Mini2Vehicle.forces_moments` plus gravity at the solution: the residual is below 1e-9 N (PERF-REQ-002).
 Note the model's body-axis drag has an upward component when the nose is down, so `T < sqrt((mg)^2 + D^2)`.
 
-### 1.2 Power required (`PerfConfig.power_model`)
+### 1.2 Power required (`vehicle/rotor_power.py`)
 
-The simulator's rotor model has `T = kT sigma w^2` regardless of airspeed (no translational lift)
-and power `sum kQ sigma w^3`, so its curve is almost flat up to 8 m/s with a minimum near hover
-(`"simulator"` model, used for the time-domain cross-check). For performance numbers the default
-`"momentum"` model adds forward-flight inflow:
+There is one rotor power model, `RotorPowerModel` (VEH-REQ-010). The trim calls it per rotor for the power-required curve, and the
+simulator calls it for its battery energy (`docs/simulator.md` section 5, `docs/vehicle_model.md` section 1). The earlier
+`PerfConfig.power_model` option (`"momentum"` vs `"simulator"`) and the separate simulator power `sum kQ sigma w^3` no longer exist, and neither do
+`PerfConfig.kappa` / `PerfConfig.profile_mu_coeff`: `kappa` and `k_mu` are the vehicle parameters `params.rotor.kappa` and `params.rotor.k_mu`.
+`PerfConfig` now holds only environment and battery-temperature options.
+
+Per rotor, with `A` the disc area, `v_h = sqrt(T / (2 rho A))`, `V_a` the air-relative velocity along the thrust axis (positive for a climb)
+and `V_p` the in-plane component:
 
 ```
-P_shaft = P_induced + P_profile + P_parasitic + P_rotor_drag + P_climb
-P_induced = kappa T v_i,   v_i sqrt(V_p^2 + (V_a + v_i)^2) = T_r / (2 rho A_r)      (Glauert, per rotor)
-P_profile = (1 - phi) sum kQ sigma w_i^3 (1 + k_mu mu^2),   mu = V_p / (Omega R)
-P_parasitic = -F_par . v,  P_rotor_drag = -F_rot . v,  P_climb = m g Vz
+P_induced = kappa T v_i,           v_i = nu v_h
+P_axial   = T V_a                  (climb work / parasitic load)
+P_profile = (1 - phi) kQ sigma w^3 (1 + k_mu mu^2),     mu = V_p / (w R)
+P_shaft   = max(P_induced + P_axial, 0) + P_profile      (per rotor, summed over the four rotors)
 P_electrical = P_shaft / eta + P_avionics
 ```
 
-`V_a` is the air-relative speed component along the thrust axis, `V_p` the in-plane one, `T_r = T/4`,
-`A_r` the disc area of one rotor. `phi` is the induced share of the model's hover shaft power
-(about 52 % nominal), so the momentum model reproduces the simulator's hover power exactly
-(35.29 W, `hover_summary`). `T V_a = P_parasitic + P_rotor_drag + P_climb` follows from force
-equilibrium. Assumptions of this layer: `kappa = 1.15` (non-uniform inflow, small rotors 1.1-1.3),
-`k_mu = 4.65` (Leishman, *Principles of Helicopter Aerodynamics*, ch. 5), no rotor-rotor
-interference; they are dispersed in the Monte Carlo.
+* Glauert inflow (climb and forward flight): `nu sqrt(y^2 + (x + nu)^2) = 1`, `x = V_a / v_h`, `y = V_p / v_h`.
+* Descent: for `-2 <= x < 0`, `nu` is blended into the empirical vortex-ring fit
+  `nu = 1 - 1.125 x - 1.372 x^2 - 1.718 x^3 - 0.655 x^4` (Johnson / Leishman). The weight fades with in-plane speed (`exp(-(y/0.8)^2)`)
+  and towards `x = 0`. Below `x = -2` the blend goes to the windmill-brake solution `nu = -x/2 - sqrt(x^2/4 - 1)`.
+* Hover calibration: `phi` is the induced share of the hover shaft power, `phi = kappa W v_h / (4 kQ w_h^3)` with `W` the weight and `v_h` the per-rotor hover induced velocity (0.518 nominal), so at hover
+  `P_shaft = 4 kQ sigma w_h^3` exactly (VEH-REQ-011). The hover power (35.29 W, `hover_summary`) is therefore the same as in the simulator,
+  and the identified hover power and efficiency are not changed by the forward-flight terms.
+* There is no energy recovery: the induced plus axial part is clamped at 0 per rotor, so a descent never charges the battery.
+* In steady flight `sum_i T_i V_a = P_parasitic + P_rotor_drag + P_climb` (force equilibrium), which is how the trim reports the decomposition
+  `P_shaft = P_induced + P_profile + P_parasitic + P_rotor_drag + P_climb` with `P_parasitic = -F_par . v`, `P_rotor_drag = -F_rot . v`, `P_climb = m g Vz`.
+
+`kappa` (nominal 1.15, non-uniform inflow of small rotors, 1.1-1.3) and `k_mu` (nominal 4.65, Leishman, *Principles of Helicopter Aerodynamics*, ch. 5)
+are nominal assumptions in `vehicle/data/mini2_nominal.yaml`; they are identified from the measured power-versus-airspeed curve (ID-REQ-007, see `sysid.md`)
+and are dispersed in the Monte Carlo as `rotor.kappa` and `rotor.k_mu`. There is no rotor-rotor interference.
+
+Consequence for the simulator: since the simulator evaluates the same model, it now has translational lift. Its power-required curve is no longer
+flat with a minimum at hover; like the trim, it has its minimum at a positive airspeed (section 2: 6.4 m/s nominal). The time-domain energy use in cruise and climb is
+consistent with the performance curves.
 
 ### 1.3 Optimal speeds, endurance, range (`perf/power.py`, `perf/battery.py`)
 
@@ -77,7 +92,7 @@ the rotor limit and the battery's maximum power `OCV^2/(4R)` at the reserve stat
 
 `run_monte_carlo(base_params, dispersions, analysis_fn, n, seed, workers, method)`.
 Dispersions are Gaussians truncated to physical ranges (inverse-CDF sampling; plain random or Latin hypercube),
-addressed by dotted paths (`rotor.kt`, `aero.cda.0`, `perf.kappa`...). They come from an
+addressed by dotted paths (`rotor.kt`, `aero.cda.0`, `rotor.kappa`...). They come from an
 `IdentificationResult` (`identified_dispersions`, or `dispersions_from_estimates` for the saved YAML: standard deviation of
 `cda_x`, `k_lin`, capacity and hover power propagated to the model parameters) or an explicit dict
 (`dispersions_from_dict`); everything not identified gets an *assumed* uncertainty (table below). The lateral drag area follows `cda_x`.
@@ -156,6 +171,10 @@ Rank correlations of V_be: CdA_x -0.56, k_d -0.42, k_mu -0.42, kQ -0.30.
 * PERF-REQ-002: trim residual < 1e-9 (independent `forces_moments`); steady closed-loop simulation (6 cases: levels 4-14 m/s, N and S,
   ISA+20 K, climb with forward speed, 4 m/s headwind) agrees with the trim in tilt, rotor speed and power to < 0.01 % (requirement: 2 %).
   The trim *is* the model, so this tests the solver and the closed-loop steady state, not the model physics.
+* PERF-REQ-006: the closed-loop simulator's electrical power in steady level cruise and the trim's power at the same airspeed agree within 2 %
+  (both evaluate `RotorPowerModel`), and the power-required minimum is at a positive airspeed. This replaces the earlier statement that the
+  simulator and the performance curves differ in cruise.
+* VEH-REQ-010..014: single implementation (equal to 1e-9), hover calibration, Glauert inflow, vortex-ring/windmill blending, climb work and no energy recovery (`requirements/wp8.yaml`).
 * PERF-REQ-004: decomposition sums, Glauert relation, tangent conditions (also with wind), ideal-battery energy balance, signs of all sensitivities.
 * PERF-REQ-005: time-domain ground speed in a steady headwind at limit -2 m/s and +2 m/s matches `V_air,max - W` within 0.3 m/s (negative beyond the limit).
 * PERF-REQ-003 / PERF-REQ-001: bit-identical results for 1 and 2 workers, truncation, LHS stratification, bootstrap coverage of a known distribution,
@@ -181,11 +200,10 @@ The 600 s trajectories differ by at most 2.4e-12 (all truth columns).
 
 * Results are only as good as the model: nominal parameters are estimates (mass, kT, kQ, CdA, k_d, efficiency); the sensitivity of the wind and range numbers to
   them is in the intervals. Hover power, CdA_x and k_lin are the first quantities the flight tests identify.
-* The simulator's rotor model has no translational lift, no climb work (`kQ w^3` only) and no battery temperature effects; the
-  momentum power layer (`kappa`, `k_mu`, profile fraction `phi`) is an analysis assumption added on top, not identified, and is not what the simulator integrates.
-  Time-domain energy use in cruise and climb therefore differs from the performance curves (for a consistent simulator the rotor model should be extended).
+* The rotor power model (`kappa`, `k_mu`, `phi`) is shared by simulator and trim; `kappa` and `k_mu` are nominal assumptions until identified from flight power data
+  (`sysid.md`). The simulator has no battery temperature effects; the temperature options live in the performance battery model only.
 * Battery temperature coefficients are generic; the OCV curve and resistance are assumed; no aging, no rate effects, reserve = `1 - usable_fraction` of state of charge.
-* Steady, unaccelerated, no turbulence, vertical plane, no sideslip, no ground effect or vortex-ring state; descent rates beyond ~ -v_h are outside momentum theory.
+* Steady, unaccelerated, no turbulence, vertical plane, no sideslip, no ground effect; descent uses an empirical vortex-ring fit and a windmill-brake branch (VEH-REQ-013), which are approximations without a dynamic inflow model.
 * The bootstrap treats Monte Carlo samples as independent; parameter dispersions are independent Gaussians (no identified correlations yet: hover power sets the correlation of kT, kQ and efficiency, which
   makes the hover-power prior wider than a flight measurement would).
 * Wind penetration depends on the equivalent autopilot's acceleration cap (see above); real DJI wind-hold behaviour and gusts are not covered.

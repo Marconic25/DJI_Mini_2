@@ -53,7 +53,7 @@ checked while developing; 500 Hz vs 250 Hz differs by 0.01 m/s), the dt-converge
 
 ## 3. Equations (as implemented)
 
-Per rotor `T_i = kT (rho/rho0) w_i^2` (optional inflow term), `Q_i = kQ (rho/rho0) w_i^2`;
+Per rotor `T_i = kT (rho/rho0) w_i^2` (optional inflow term), `Q_i = kQ (rho/rho0) w_i^2` (thrust and torque do not depend on airspeed; the *power* does, see section 5);
 airframe `F = -1/2 rho CdA |v_rel| v_rel - k_d (sum w_i) [u_rel, v_rel, 0]`, `v_rel = v_body -
 R^T wind`; EOM from `core/eom.py`; motors `dw/dt = (clip(w_cmd) - w)/tau`. See `plant.py`
 and `docs/vehicle_model.md`, `docs/equations.md`.
@@ -89,10 +89,24 @@ voltage = 17.3 Wh as in the DJI spec), internal resistance `R = 0.12 ohm` (assum
 
 ```
 V = OCV - I R,   P_el = V I   =>   I = (OCV - sqrt(OCV^2 - 4 R P_el)) / (2 R)
-d soc / dt = -I / (3600 Q_Ah),    P_el = sum(kQ rho/rho0 w_i^3)/eta + P_avionics
+d soc / dt = -I / (3600 Q_Ah),    P_el = sum_i P_shaft,i(T_i, w_i, V_a, V_p) / eta + P_avionics
 ```
 
-(`P_el` from `Mini2Vehicle.electrical_power`.) If the demand exceeds `OCV^2/(4R)` the current is
+`P_el` comes from `Mini2Vehicle.electrical_power`, which evaluates the single rotor power model
+`RotorPowerModel` (`vehicle/rotor_power.py`, VEH-REQ-010) per rotor at the air-relative velocity of the rigid-body state
+(`v_body - R^T wind`; `V_a` along the thrust axis, `V_p` in the rotor plane). The performance trim (`perf/trim.py`) calls the same code.
+Per rotor, with `v_h = sqrt(T/(2 rho A))`:
+
+```
+P_shaft = max(kappa T v_i + T V_a, 0) + (1 - phi) kQ (rho/rho0) w^3 (1 + k_mu mu^2),   v_i = nu v_h,  mu = V_p / (w R)
+```
+
+`nu` is the Glauert inflow `nu sqrt(y^2 + (x + nu)^2) = 1` (`x = V_a/v_h`, `y = V_p/v_h`), blended in descent into the
+vortex-ring polynomial fit and below `x = -2` into the windmill-brake solution; `phi` calibrates the model so that hover shaft power is exactly
+`4 kQ (rho/rho0) w_h^3`. There is no energy recovery (the induced plus axial part is clamped at 0). Full equations and
+parameters (`kappa`, `k_mu`): `docs/performance.md` section 1.2. The old simulator power `sum kQ sigma w^3` is gone, so the
+simulated power shows translational lift (minimum power at a positive airspeed, as in the trim) and climb work, and the simulated cruise power agrees with
+the trim to within 2 % (PERF-REQ-006). Nominal hover power is unchanged by the calibration. If the demand exceeds `OCV^2/(4R)` the current is
 limited (brown-out). No temperature, rate or hysteresis effects; temperature in the synthetic
 log is a constant (298.15 K). Energy check (SIM-REQ-032): `E_chem(soc0) - E_chem(soc1) =
 E_el + integral(I^2 R) dt` to better than 1 % (it closes to ~1e-8 in practice), where

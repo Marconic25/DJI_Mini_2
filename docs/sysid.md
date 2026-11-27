@@ -210,11 +210,47 @@ mapped only when its relative std < 50 %; everything is recorded in `VehiclePara
 | throttle `(wn, zeta)`, `a_pos`/`a_neg` | `vel_v_wn`, `vel_v_zeta`, `accel_v_up`/`down` | effective |
 | yaw `tau_eq` (-> `2/tau_eq`) | `autopilot.rate_yaw_wn` | effective |
 | capacity (coulomb counting) | `battery.capacity_mah` | direct |
-| hover power | `battery.drive_efficiency` | effective (base `kt`, `kq`, avionics power; skipped if outside 0.3-1) |
+| power curve `P(v)` (level hover and cruise points) | `rotor.kappa`, `rotor.k_mu` | effective (see 5.1; only if both have std < 50 %) |
+| hover power (at the hover air speed) | `battery.drive_efficiency` | effective (base `kt`, `kq`, avionics power; skipped if outside 0.3-1) |
 
 Global (non per-mode) gains are taken from mode N if identified, else the first mode. Not mapped
 (no defensible mapping): the tilt limit (peak tilt is only a lower bound), attitude/rate-loop
 bandwidths (not observable at 10 Hz: the attitude dynamics are 5-20 rad/s), `kt`, `kq`, inertia.
+
+### 5.1 Rotor power factors (`fit_rotor_power`, ID-REQ-007)
+
+The simulator and the steady-flight trim share one rotor power model
+(`vehicle/rotor_power.py`): induced power `kappa T v_i` (Glauert inflow) and profile power
+`(1 - phi) kQ sigma w^3 (1 + k_mu mu^2)`, with `phi` fixed by the hover calibration. The shape of
+the measured `P(v)` therefore constrains `kappa` (depth of the power bucket at moderate speed) and
+`k_mu` (rise at high speed):
+
+1. Level hover and cruise power points `(v_air, P, std)` of the battery analysis (`|vz| <= 0.5 m/s`)
+   are the data; the std has a floor of 0.3 % of `P`. At least 4 points spanning >= 4 m/s of air
+   speed are required, otherwise `kappa`, `k_mu` are not identified (warning, nominal kept).
+2. The drive efficiency `eta` is the hover-power calibration: the trim shaft power at the hover air
+   speed over `P_hover - P_avionics` (curve value at `v = 0` if there is no hover power). The fit
+   does not change it, so hover power stays exactly calibrated (`eta` is re-derived once with the
+   fitted `kappa`, which only matters in strong hover wind).
+3. Bounded least squares (`kappa` in [1.0, 1.6], `k_mu` in [1, 10]) of
+   `TrimModel(params, PerfConfig(rho)).solve(v).p_electrical` against the points. Uncertainties come
+   from the Jacobian at the solution, `cov = (J^T W J)^-1 max(chi2_red, 1)`; they are reported as
+   `rotor.kappa`, `rotor.k_mu` in `parameters` (and `rotor_power` with their correlation, which is
+   typically > 0.9 because the two trade off against each other).
+4. `to_vehicle_params` maps both onto `rotor.kappa`, `rotor.k_mu` (kind *effective*: they absorb
+   every unmodelled power effect, and depend on the base `kt`, `kq`, mass, drag mapped before) only
+   when both pass the relative-std test; otherwise the nominal values are kept and a warning (and a
+   `skipped` mapping note) says so. `identify` uses the nominal base parameters; `to_vehicle_params`
+   re-fits with the base it is given (after the drag mapping).
+
+**Hover air speed.** Hover power is measured in the (small) mean wind, so the ground speed is zero
+but the air speed is not. `_hover_air_speed` is the duration-weighted mean wind magnitude of the
+hovers (hover-tilt wind per log, else the cruise-leg wind); the efficiency calibration evaluates
+the trim shaft power at that air speed rather than at `v = 0`.
+
+**Failure modes:** a power curve that covers only low speeds (no k_mu information; strong `kappa`-`k_mu`
+correlation); wrong base `kt`/`kq`/mass (absorbed into `kappa`, `k_mu`); results at a bound are
+flagged.
 
 ## 6. Provenance (`save_result`)
 

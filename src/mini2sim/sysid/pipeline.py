@@ -26,9 +26,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import yaml
+from scipy.optimize import brentq, least_squares
 
 from mini2sim.logs.segment import Segment, SegmentParams, segment_flight
-from mini2sim.vehicle.params import RHO0, VehicleParams
+from mini2sim.perf.config import PerfConfig, isa_density
+from mini2sim.perf.trim import TrimModel
+from mini2sim.vehicle.params import RHO0, VehicleParams, load_params
 
 from ._common import Estimate, G, to_plain
 from .battery import BatteryResult, identify_battery
@@ -75,6 +78,24 @@ class IdentificationConfig:
 
 
 @dataclass
+class RotorPowerFit:
+    """Induced-power factor ``kappa`` and profile growth ``k_mu`` fitted to the power curve."""
+
+    kappa: Estimate
+    k_mu: Estimate
+    #: correlation coefficient of (kappa, k_mu)
+    correlation: float
+    #: drive efficiency used (hover-power calibration) and its source
+    eta: float
+    eta_source: str
+    n_points: int
+    v_range: tuple[float, float]
+    rms: float  # [W]
+    chi2_red: float
+    at_bound: bool = False
+
+
+@dataclass
 class IdentificationResult:
     """Identified parameters, uncertainties, diagnostics and provenance."""
 
@@ -89,6 +110,8 @@ class IdentificationResult:
     warnings: list[str] = field(default_factory=list)
     #: steady-state horizontal speed gain K per mode from cruise legs (drag.cruise_speed_gain)
     speed_gain: dict[str, Estimate] = field(default_factory=dict)
+    #: rotor power factors fitted to the power-versus-airspeed curve (nominal base parameters)
+    rotor_power: RotorPowerFit | None = None
 
     def get_response(self, mode: str, channel: str) -> ResponseResult | None:
         return self.response.get(f"{mode}/{channel}")
@@ -299,6 +322,7 @@ def identify(
         warnings=warnings,
         speed_gain=speed_gain,
     )
+    result.rotor_power = fit_rotor_power(result, None, warnings)
     result.parameters = collect_parameters(result)
     result.provenance = {
         "created_utc": _dt.datetime.now(_dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -363,6 +387,9 @@ def collect_parameters(r: IdentificationResult) -> dict[str, Estimate]:
                 out[f"battery.power.{n}"] = e
         if b.climb_slope is not None:
             out["battery.climb_slope"] = b.climb_slope
+    if r.rotor_power is not None:
+        out["rotor.kappa"] = r.rotor_power.kappa
+        out["rotor.k_mu"] = r.rotor_power.k_mu
     return out
 
 
@@ -372,6 +399,180 @@ def save_result(result: IdentificationResult, path: str | Path) -> None:
     d["parameters"] = {k: v.to_dict() for k, v in result.parameters.items()}
     with open(path, "w", encoding="utf-8") as fh:
         yaml.safe_dump(d, fh, sort_keys=False, default_flow_style=None, width=100)
+
+
+# ------------------------------------------------------------------------- rotor power fit
+KAPPA_BOUNDS = (1.0, 1.6)
+K_MU_BOUNDS = (1.0, 10.0)
+#: minimum airspeed span [m/s] of the level power points to constrain kappa and k_mu
+MIN_SPEED_SPAN = 4.0
+#: relative floor of the point uncertainty (unmodelled transients, quantisation)
+POWER_REL_FLOOR = 0.003
+
+
+def _perf_config(rho: float) -> PerfConfig:
+    """:class:`PerfConfig` whose ISA density equals ``rho`` (altitude by root finding)."""
+    if abs(rho - RHO0) < 1e-9:
+        return PerfConfig()
+    alt = brentq(lambda h: isa_density(h, 0.0) - rho, -4500.0, 10900.0)
+    return PerfConfig(altitude_m=float(alt))
+
+
+def _hover_air_speed(result: IdentificationResult) -> float:
+    """Mean horizontal air-relative speed in the hovers [m/s] (the ground speed is zero).
+
+    Duration-weighted mean over the hover segments of the horizontal wind magnitude estimated per
+    log (hover-tilt wind, else the cruise-leg wind of the drag fit); 0 if no wind is available.
+    """
+    h = result.hover
+    if h is None or not h.segments:
+        return 0.0
+    winds: dict[int, tuple[float, float]] = {}
+    if result.drag is not None:
+        winds = {g: (wn.value, we.value) for g, (wn, we) in result.drag.wind.items()}
+    winds.update({g: (wn.value, we.value) for g, (wn, we) in h.wind.items()})
+    num = den = 0.0
+    for s in h.segments:
+        w = winds.get(s.log_index)
+        if w is None:
+            continue
+        num += s.duration * float(np.hypot(*w))
+        den += s.duration
+    return num / den if den > 0 else 0.0
+
+
+def _eta_from_power(
+    p: VehicleParams, rho: float, p_el: float, v_air: float
+) -> tuple[float | None, float]:
+    """Drive efficiency so that the trim power at ``v_air`` equals ``p_el`` (None if implausible).
+
+    Returns ``(eta or None, eta)`` where the second value is the unclipped implied efficiency.
+    """
+    p_shaft = TrimModel(p, _perf_config(rho)).solve(v_air).p_shaft
+    eta = p_shaft / max(p_el - p.battery.avionics_power, 1e-6)
+    return (eta if 0.3 <= eta <= 1.0 else None), float(eta)
+
+
+def _with_rotor(p: VehicleParams, kappa: float, k_mu: float, eta: float) -> VehicleParams:
+    return p.replace(
+        rotor=dataclasses.replace(p.rotor, kappa=kappa, k_mu=k_mu),
+        battery=dataclasses.replace(p.battery, drive_efficiency=eta),
+    )
+
+
+def fit_rotor_power(
+    result: IdentificationResult,
+    base: VehicleParams | None,
+    warnings: list[str] | None = None,
+    max_rel_std: float = 0.5,
+) -> RotorPowerFit | None:
+    """Fit ``kappa`` and ``k_mu`` so that the trim electrical power matches the power curve.
+
+    The model is ``TrimModel(params, PerfConfig(rho)).solve(v).p_electrical`` at the air speeds
+    ``v`` of the level (hover and cruise) power points of the battery analysis; the hover-power
+    calibration (the drive efficiency ``eta``) is kept, i.e. ``eta`` is derived from the hover
+    power at the estimated hover air speed (:func:`_hover_air_speed`) and the fit only changes
+    the *shape* of ``P(v)``.  Weighted bounded least squares; the covariance is
+    ``(J^T W J)^-1 max(chi2_red, 1)`` (Jacobian at the solution).  ``base`` defaults to the
+    nominal vehicle with the measured mass.  Problems are appended to ``warnings``.
+    """
+
+    def warn(msg: str) -> None:
+        if warnings is not None:
+            warnings.append(msg)
+
+    b = result.battery
+    if b is None or b.power_curve is None:
+        return None
+    pts = [p for p in b.points if p.kind in ("hover", "cruise") and abs(p.vz) <= 0.5]
+    if len(pts) < 4:
+        return None
+    v = np.array([p.v_air for p in pts])
+    y = np.array([p.power for p in pts])
+    sd = np.maximum(
+        np.array([p.std for p in pts]), np.maximum(POWER_REL_FLOOR * y, 0.05 * np.median(y) * 0.1)
+    )
+    span = float(np.ptp(v))
+    if span < MIN_SPEED_SPAN:
+        warn(
+            f"rotor power: power points span only {span:.1f} m/s (< {MIN_SPEED_SPAN} m/s): "
+            "kappa and k_mu not identified (nominal kept)"
+        )
+        return None
+    if base is None:
+        base = load_params()
+        base = base.replace(
+            mass_properties=dataclasses.replace(base.mass_properties, mass=result.mass_kg)
+        )
+    rho = result.config.rho
+    cfg = _perf_config(rho)
+    # hover-power calibration -> eta (curve value at v = 0 if there is no hover power)
+    h = result.hover
+    if h is not None and h.power is not None and _rel_ok(h.power, max_rel_std):
+        p_ref, v_ref, src = h.power.value, _hover_air_speed(result), "hover power"
+    else:
+        p_ref, v_ref, src = float(b.power_curve.predict(0.0)[0][0]), 0.0, "power curve at v=0"
+    kappa0, kmu0 = base.rotor.kappa, base.rotor.k_mu
+    x = np.array([kappa0, kmu0])
+    eta = base.battery.drive_efficiency
+    cov = np.full((2, 2), np.inf)
+    res = None
+    for _ in range(2):  # eta depends (weakly) on kappa through the trim power at v_ref
+        eta_c, eta_raw = _eta_from_power(_with_rotor(base, *x, eta), rho, p_ref, v_ref)
+        if eta_c is None:
+            warn(
+                f"rotor power: implied drive efficiency {eta_raw:.2f} outside (0.3, 1); "
+                "kappa and k_mu not identified"
+            )
+            return None
+        eta = eta_c
+
+        def resid(xx, eta=eta):
+            m = TrimModel(_with_rotor(base, xx[0], xx[1], eta), cfg)
+            return np.array(
+                [(m.solve(vi).p_electrical - yi) / si for vi, yi, si in zip(v, y, sd, strict=True)]
+            )
+
+        res = least_squares(
+            resid,
+            np.clip(x, [KAPPA_BOUNDS[0], K_MU_BOUNDS[0]], [KAPPA_BOUNDS[1], K_MU_BOUNDS[1]]),
+            bounds=([KAPPA_BOUNDS[0], K_MU_BOUNDS[0]], [KAPPA_BOUNDS[1], K_MU_BOUNDS[1]]),
+            x_scale=[0.1, 1.0],
+            diff_step=1e-4,
+        )
+        x = res.x
+    assert res is not None
+    n = len(y)
+    chi2_red = float(res.fun @ res.fun) / max(n - 2, 1)
+    jac = res.jac
+    cov = np.linalg.pinv(jac.T @ jac) * max(chi2_red, 1.0)
+    s = np.sqrt(np.maximum(np.diag(cov), 0.0))
+    corr = float(cov[0, 1] / (s[0] * s[1])) if s[0] > 0 and s[1] > 0 else 0.0
+    at_bound = bool(
+        min(abs(x[0] - KAPPA_BOUNDS[0]), abs(x[0] - KAPPA_BOUNDS[1])) < 1e-3
+        or min(abs(x[1] - K_MU_BOUNDS[0]), abs(x[1] - K_MU_BOUNDS[1])) < 1e-3
+    )
+    model = res.fun * sd + y
+    fit = RotorPowerFit(
+        kappa=Estimate(float(x[0]), float(s[0]), "-", method="least squares vs trim power"),
+        k_mu=Estimate(float(x[1]), float(s[1]), "-", method="least squares vs trim power"),
+        correlation=corr,
+        eta=float(eta),
+        eta_source=src,
+        n_points=n,
+        v_range=(float(v.min()), float(v.max())),
+        rms=float(np.sqrt(np.mean((model - y) ** 2))),
+        chi2_red=chi2_red,
+        at_bound=at_bound,
+    )
+    if at_bound:
+        warn("rotor power: kappa or k_mu at its bound (model or power curve inconsistent)")
+    if not (_rel_ok(fit.kappa, max_rel_std) and _rel_ok(fit.k_mu, max_rel_std)):
+        warn(
+            f"rotor power: kappa = {x[0]:.2f} +- {s[0]:.2f}, k_mu = {x[1]:.2f} +- {s[1]:.2f} "
+            f"poorly determined (> {max_rel_std:.0%}); nominal values kept in vehicle parameters"
+        )
+    return fit
 
 
 # ------------------------------------------------------------------------------ mapping
@@ -410,7 +611,8 @@ def to_vehicle_params(
     throttle a_pos / a_neg                      autopilot.accel_v_up / down  effective
     yaw tau_eq (-> 2/tau_eq)                    autopilot.rate_yaw_wn        effective
     capacity                                    battery.capacity_mah         direct
-    hover power                                 battery.drive_efficiency     effective
+    power curve P(v) (trim model)               rotor.kappa, rotor.k_mu      effective
+    hover power (at the hover air speed)        battery.drive_efficiency     effective
     =========================================== ============================ =========
 
     A parameter is only mapped when its relative standard deviation is below ``max_rel_std``.
@@ -587,19 +789,36 @@ def to_vehicle_params(
         mah = b.capacity_ah.value * 1000.0
         note("battery.capacity_mah", bat.capacity_mah, mah, "direct", "coulomb counting")
         bat = dataclasses.replace(bat, capacity_mah=mah)
+    p = p.replace(battery=bat)
+    rp = fit_rotor_power(result, p) if result.battery is not None else None
+    if rp is not None:
+        rot = p.rotor
+        if _rel_ok(rp.kappa, max_rel_std) and _rel_ok(rp.k_mu, max_rel_std):
+            for name, e in (("kappa", rp.kappa), ("k_mu", rp.k_mu)):
+                note(f"rotor.{name}", getattr(rot, name), e.value, "effective", f"rotor.{name}")
+            rot = dataclasses.replace(rot, kappa=rp.kappa.value, k_mu=rp.k_mu.value)
+        else:
+            note(
+                "rotor.kappa/k_mu",
+                (rot.kappa, rot.k_mu),
+                None,
+                "skipped",
+                "power curve does not determine kappa and k_mu well enough",
+            )
+        p = p.replace(rotor=rot)
+        bat = p.battery
     h = result.hover
     if h is not None and h.power is not None and _rel_ok(h.power, max_rel_std):
-        sigma = result.config.rho / RHO0
-        w_h = np.sqrt(p.mass * G / (4.0 * p.rotor.kt * sigma))
-        p_shaft = 4.0 * p.rotor.kq * sigma * w_h**3
-        eta = p_shaft / max(h.power.value - bat.avionics_power, 1e-6)
-        if 0.3 <= eta <= 1.0:
+        # the hover is flown in the (estimated) mean wind: use the air-relative speed
+        v_air = _hover_air_speed(result)
+        eta, eta_raw = _eta_from_power(p, result.config.rho, h.power.value, v_air)
+        if eta is not None:
             note(
                 "battery.drive_efficiency",
                 bat.drive_efficiency,
                 eta,
                 "effective",
-                "hover power, base kt/kq/avionics",
+                f"hover power at v_air = {v_air:.2f} m/s, base kt/kq/avionics",
             )
             bat = dataclasses.replace(bat, drive_efficiency=eta)
         else:
@@ -608,7 +827,8 @@ def to_vehicle_params(
                 bat.drive_efficiency,
                 None,
                 "skipped",
-                f"implied efficiency {eta:.2f} outside (0.3, 1): base kt/kq/avionics inconsistent",
+                f"implied efficiency {eta_raw:.2f} outside (0.3, 1): "
+                "base kt/kq/avionics inconsistent",
             )
     p = p.replace(battery=bat)
     extra = dict(p.extra)
