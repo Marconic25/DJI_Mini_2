@@ -4,8 +4,9 @@ A dispersion addresses one scalar by a dotted *path*:
 
 * vehicle parameters: ``"mass_properties.mass"``, ``"rotor.kt"``, ``"aero.cda.0"`` (tuple index),
   ``"autopilot.modes.N.max_tilt_deg"`` ...  (see :mod:`mini2sim.vehicle.params`);
-* performance-analysis assumptions: ``"perf.kappa"``, ``"perf.profile_mu_coeff"`` ...
-  (fields of :class:`mini2sim.perf.config.PerfConfig`).
+* performance-analysis environment/battery options: ``"perf.battery_temp_c"`` ...
+  (fields of :class:`mini2sim.perf.config.PerfConfig`); the rotor power factors
+  ``"rotor.kappa"`` and ``"rotor.k_mu"`` are ordinary vehicle parameters.
 
 Each is a Gaussian ``N(mean, std)`` truncated to ``[low, high]`` (physical range), sampled
 through the inverse CDF so that Latin-hypercube and plain random sampling share the code.
@@ -103,8 +104,8 @@ ASSUMED: dict[str, dict] = {
     "aero.rotor_drag_k": {"rel": 0.30, "range_rel": (0.1, 4.0)},
     "battery.drive_efficiency": {"abs": 0.04, "range": (0.4, 0.95)},
     "battery.avionics_power": {"abs": 0.5, "range": (0.5, 6.0)},
-    "perf.kappa": {"abs": 0.05, "range": (1.0, 1.5)},
-    "perf.profile_mu_coeff": {"rel": 0.20, "range": (1.0, 8.0)},
+    "rotor.kappa": {"abs": 0.05, "range": (1.0, 1.5)},
+    "rotor.k_mu": {"rel": 0.20, "range": (1.0, 8.0)},
 }
 
 

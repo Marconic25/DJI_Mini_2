@@ -21,21 +21,17 @@ fixed-point iteration.  The residual of the full force/moment model is available
 
 Power
 -----
-``"simulator"`` model: ``P_shaft = sum kQ sigma w_i^3``.
+Shaft power is the single rotor model of :mod:`mini2sim.vehicle.rotor_power` (the same code
+the time-domain simulator uses for the battery energy), evaluated per rotor at the trimmed
+``T_i`` and ``w_i``::
 
-``"momentum"`` model (see :mod:`mini2sim.perf.config`)::
-
-    P_shaft = P_induced + P_profile + P_parasitic + P_rotor_drag + P_climb
-    P_induced   = kappa T v_i,           v_i = T_r / (2 rho A_r sqrt(V_p^2 + (V_a + v_i)^2))
-    P_profile   = (1 - phi) sum kQ sigma w_i^3 (1 + k_mu mu^2),   mu = V_p / (Omega R)
-    P_parasitic = -F_par . v_body,  P_rotor_drag = -F_rot . v_body,  P_climb = m g Vz
+    P_shaft = sum_i [ kappa T_i v_i + T_i V_a + P_profile,i ]
+    P_induced = kappa sum T_i v_i,  P_profile = (1 - phi) sum kQ sigma w_i^3 (1 + k_mu mu^2)
     P_electrical = P_shaft / eta + P_avionics
 
-with per-rotor thrust ``T_r = T/4`` and disc area ``A_r``, ``V_a`` the air-relative velocity
-component along the thrust axis and ``V_p`` the in-plane component, and ``phi`` the induced
-fraction of the model's hover shaft power (calibration: the momentum model reproduces the
-simulator's hover power exactly).  ``T V_a = P_parasitic + P_rotor_drag + P_climb`` follows from
-force equilibrium, so the sum is the usual ``T (V_a + v_i)`` plus profile power.
+``V_a`` is the air-relative velocity component along the thrust axis and ``V_p`` the in-plane
+component.  ``sum_i T_i V_a = P_parasitic + P_rotor_drag + P_climb`` follows from force
+equilibrium (parasitic and rotor-drag work are reported separately for the decomposition).
 """
 
 from __future__ import annotations
@@ -49,6 +45,7 @@ from scipy.optimize import brentq
 from mini2sim.core.quaternion import euler_to_quat, quat_to_dcm
 from mini2sim.vehicle import Mini2Vehicle
 from mini2sim.vehicle.params import G0, RHO0, VehicleParams
+from mini2sim.vehicle.rotor_power import RotorPowerModel
 
 from .config import PerfConfig
 
@@ -82,8 +79,6 @@ class TrimResult:
     p_climb: float
     p_shaft: float
     p_electrical: float
-    p_shaft_sim: float
-    p_electrical_sim: float
 
     @property
     def tilt_deg(self) -> float:
@@ -96,7 +91,7 @@ class TrimModel:
     Parameters
     ----------
     params : :class:`~mini2sim.vehicle.params.VehicleParams` (or a ``Mini2Vehicle``).
-    config : :class:`~mini2sim.perf.config.PerfConfig` (density, power model, kappa).
+    config : :class:`~mini2sim.perf.config.PerfConfig` (density, battery temperature).
     mass : optional mass override [kg] (payload studies).
     """
 
@@ -135,14 +130,8 @@ class TrimModel:
         self.t_min = self.kt * self.w_min**2
         self.t_max = self.kt * self.w_max**2
         self.inv = self.vehicle.mixer.inverse.tolist()
-        self.kappa = cfg.kappa
-        self.k_mu = cfg.profile_mu_coeff
-        # hover calibration of the profile fraction: induced share of the model's hover power
-        w_h = math.sqrt(self.weight / (4.0 * self.kt))
-        p_sh_h = 4.0 * self.kq * w_h**3
-        v_h = math.sqrt(self.weight / 4.0 / (2.0 * self.rho * self.area_rotor))
-        p_ind_h = self.kappa * self.weight * v_h
-        self.phi = min(0.95, p_ind_h / p_sh_h)
+        self.rotor_power = RotorPowerModel(params, self.mass)
+        self.kappa = self.rotor_power.kappa
 
     # ------------------------------------------------------------------ rotor speeds
     def _omega_from_thrust(self, t_i: float, v_c: float) -> float:
@@ -210,29 +199,27 @@ class TrimModel:
         om, t_i = st["omega"], st["t_i"]
         u, w = st["u"], st["w"]
         s, c = math.sin(theta), math.cos(theta)
-        p_shaft_sim = self.kq * sum(x**3 for x in om)
-        p_el_sim = p_shaft_sim / self.eta + self.p_av
         feasible = bool(min(t_i) >= self.t_min - 1e-12 and max(t_i) <= self.t_max + 1e-12)
         margin = self.t_max / max(max(t_i), 1e-12) - 1.0
         p_par = -(st["fpx"] * u + st["fpz"] * w)
         p_rd = -st["frx"] * u
         p_climb = self.weight * vz
-        # momentum quantities
+        # rotor power: one model, per rotor (shared with the time-domain simulator)
         thrust = st["thrust"]
         v_a = v * (-s) + vz * c  # air-relative velocity component along the thrust axis
-        v2 = v * v + vz * vz
-        v_p = math.sqrt(max(v2 - v_a * v_a, 0.0))
-        t_r = thrust / 4.0
-        v_i = self._induced_velocity(t_r, v_a, v_p)
+        v_p = math.sqrt(max(v * v + vz * vz - v_a * v_a, 0.0))
+        rp = self.rotor_power
+        p_ind = p_prof = p_shaft = vi_sum = 0.0
+        for t_k, w_k in zip(t_i, om, strict=True):
+            ind, ax, prof, vi = rp.terms(t_k, w_k, self.rho, v_a, v_p)
+            p_ind += ind
+            p_prof += prof
+            p_shaft += max(ind + ax, 0.0) + prof
+            vi_sum += vi
+        v_i = vi_sum / 4.0
         omega_mean = sum(om) / 4.0
         mu = v_p / (omega_mean * self.radius) if omega_mean > 0 else 0.0
-        p_ind = self.kappa * thrust * v_i
-        p_prof = (1.0 - self.phi) * p_shaft_sim * (1.0 + self.k_mu * mu * mu)
-        if self.config.power_model == "momentum":
-            p_shaft = p_ind + p_prof + p_par + p_rd + p_climb
-            p_el = p_shaft / self.eta + self.p_av
-        else:
-            p_shaft, p_el = p_shaft_sim, p_el_sim
+        p_el = rp.electrical_power(p_shaft)
         return TrimResult(
             airspeed=v,
             climb_rate=vz,
@@ -254,31 +241,7 @@ class TrimModel:
             p_climb=p_climb,
             p_shaft=p_shaft,
             p_electrical=p_el,
-            p_shaft_sim=p_shaft_sim,
-            p_electrical_sim=p_el_sim,
         )
-
-    def _induced_velocity(self, t_r: float, v_a: float, v_p: float) -> float:
-        """Solve ``v_i U = T_r / (2 rho A)``, ``U = sqrt(V_p^2 + (V_a + v_i)^2)`` (Newton)."""
-        c = t_r / (2.0 * self.rho * self.area_rotor)
-        v = math.sqrt(max(c, 1e-12))  # hover value as the start
-        for _ in range(40):
-            u_ = math.sqrt(v_p * v_p + (v_a + v) ** 2)
-            if u_ < 1e-9:
-                break
-            g = v * u_ - c
-            dg = u_ + v * (v_a + v) / u_
-            if dg <= 1e-12:
-                v *= 1.5
-                continue
-            v_new = v - g / dg
-            if v_new <= 0.0:
-                v_new = 0.5 * v
-            if abs(v_new - v) < 1e-12:
-                v = v_new
-                break
-            v = v_new
-        return v
 
 
 def trim_flight(

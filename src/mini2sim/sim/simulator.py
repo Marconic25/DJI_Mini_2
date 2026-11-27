@@ -442,8 +442,9 @@ class Simulator:
         eul = quat_to_euler(q)
         # air-relative speed: |v_body - R^T wind| = |v_ned - wind|
         va = np.stack([vn, ve, vd], axis=1) - WIND
-        p_el = self.plant._kq * RHO / RHO0 * np.sum(X[:, 13:17] ** 3, axis=1) / self.plant._eta
-        p_el += self.plant._pav
+        p_el = np.array(
+            [self.plant.electrical_power(X[i], WIND[i], RHO[i]) for i in range(n)], dtype=float
+        )
         soc = X[:, SOC]
         cur = self.battery.current(soc, p_el)
         volt = self.battery.ocv(soc) - cur * self.battery.resistance
