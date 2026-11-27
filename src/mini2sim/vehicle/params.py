@@ -96,6 +96,10 @@ class RotorParams:
     kq: float
     spin_dir: tuple[int, int, int, int] = (1, 1, -1, -1)
     inflow_gain: float = 0.0
+    #: induced-power factor (non-uniform inflow, tip losses), ideal = 1; small rotors 1.1-1.3
+    kappa: float = 1.15
+    #: profile-power growth ``1 + k_mu mu^2`` with advance ratio mu (Leishman ch. 5: 4.65)
+    k_mu: float = 4.65
 
     @property
     def positions(self) -> np.ndarray:

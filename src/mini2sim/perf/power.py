@@ -39,7 +39,6 @@ CURVE_COLUMNS = (
     "p_climb",
     "p_shaft",
     "p_electrical",
-    "p_electrical_sim",
     "thrust_margin",
     "feasible",
 )
@@ -71,7 +70,6 @@ def power_curve(
                 r.p_climb,
                 r.p_shaft,
                 r.p_electrical,
-                r.p_electrical_sim,
                 r.thrust_margin,
                 r.feasible,
             )

@@ -1,0 +1,44 @@
+# Work package 8 (single rotor power model shared by simulator and performance analysis).
+requirements:
+  - id: VEH-REQ-010
+    title: One rotor power model for simulator and performance analysis
+    text: Rotor shaft power shall be computed by a single implementation (mini2sim.vehicle.rotor_power.RotorPowerModel) that is used by the time-domain simulator for the battery energy and by the steady-flight trim for the power-required curve; no second power layer shall exist, and for identical thrust, rotor speed and air-relative velocity both paths shall return the same power to 1e-9 (relative).
+    method: test
+    category: vehicle
+    status: baseline
+  - id: VEH-REQ-011
+    title: Hover calibration of the rotor power model
+    text: At hover (thrust equal to weight, no air-relative velocity) the rotor power model shall return exactly the hover shaft power 4 kQ (rho/rho0) w_h^3 at every air density and mass, so that the identified hover power and drive efficiency are not changed by the forward-flight terms.
+    method: test
+    category: vehicle
+    status: baseline
+  - id: VEH-REQ-012
+    title: Glauert inflow in climb and forward flight
+    text: The induced velocity shall satisfy the momentum relation nu sqrt(y^2 + (x + nu)^2) = 1 (x = V_a/v_h, y = V_p/v_h) to 1e-8 for x >= 0, reduce to the hover value at x = y = 0 and to the closed-form axial-climb solution for y = 0, and decrease monotonically with in-plane speed.
+    method: test
+    category: vehicle
+    status: baseline
+  - id: VEH-REQ-013
+    title: Vortex-ring and windmill blending in descent
+    text: In descent (x < 0) the inflow shall be continuous in x and y, follow the empirical vortex-ring polynomial at low in-plane speed, approach the Glauert solution at high in-plane speed, reach the windmill-brake momentum solution below x = -2, and stay bounded and positive.
+    method: test
+    category: vehicle
+    status: baseline
+  - id: VEH-REQ-014
+    title: Climb work, profile-power growth and non-negative shaft power
+    text: The shaft power of a rotor shall include the axial work T V_a, a profile power that grows with the advance ratio as 1 + k_mu mu^2, and shall never be negative for the induced plus axial part (no energy recovery); the simulator battery energy shall increase with the climb rate at constant thrust.
+    method: test
+    category: vehicle
+    status: baseline
+  - id: PERF-REQ-006
+    title: Simulator and performance analysis give the same cruise energy
+    text: The electrical power of the closed-loop time-domain simulation in steady level cruise and the power of the trim solver at the same airspeed shall agree within 2 % at the checked airspeeds, because both evaluate the same rotor power model, and the power-required curve shall have its minimum at a positive airspeed (translational lift).
+    method: test
+    category: performance
+    status: baseline
+  - id: ID-REQ-007
+    title: Identification maps the power curve onto the rotor power factors
+    text: The identification pipeline shall estimate the induced-power factor kappa and the profile-power growth k_mu of the rotor power model from the identified power-versus-airspeed curve (with uncertainty) and write them to the vehicle parameters, recovering the true values of a synthetic vehicle within their reported uncertainty or 15 %, and shall use the estimated mean horizontal wind in hover to compute the air-relative speed.
+    method: test
+    category: sysid
+    status: baseline

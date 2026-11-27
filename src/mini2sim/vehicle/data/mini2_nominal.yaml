@@ -28,6 +28,8 @@ rotor:
   kq: 6.6e-9             # source: figure of merit 0.45 at hover (momentum theory, docs/vehicle_model.md) [N m/(rad/s)^2]; to-identify
   spin_dir: [1, 1, -1, -1] # source: CONVENTIONS.md PX4 quad-X table (+1 = CCW from above); physical aircraft to be verified
   inflow_gain: 0.0       # assumption: optional axial-inflow thrust correction disabled by default (dimensionless)
+  kappa: 1.15            # assumption: induced-power factor of a small rotor (1.1-1.3); to-identify from the power curve
+  k_mu: 4.65             # source: Leishman, Principles of Helicopter Aerodynamics, ch. 5 profile-power growth 1 + k mu^2; to-identify
 
 motor:
   tau: 0.030             # assumption: first-order speed lag of motor+ESC+prop [s]; to-identify

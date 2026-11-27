@@ -56,7 +56,6 @@ def analyze_performance(
     t_hover = endurance_s(bat, hover.p_electrical, cfg)
     out: dict[str, float] = {
         "hover_power_w": hover.p_electrical,
-        "hover_power_sim_w": hover.p_electrical_sim,
         "hover_induced_w": hover.p_induced,
         "hover_profile_w": hover.p_profile,
         "hover_endurance_min": t_hover / 60.0,
@@ -96,7 +95,7 @@ class PerfAnalysis:
     """Picklable Monte Carlo analysis function: ``(params, sample, seed) -> outputs``.
 
     Entries of ``sample`` named ``perf.<field>`` override fields of the base
-    :class:`PerfConfig` (e.g. ``perf.kappa``).
+    :class:`PerfConfig` (e.g. ``perf.battery_temp_c``).
     """
 
     config: PerfConfig = dataclasses.field(default_factory=PerfConfig)

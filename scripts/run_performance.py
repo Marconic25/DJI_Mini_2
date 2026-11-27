@@ -139,8 +139,6 @@ def main() -> None:
     fig, ax = plt.subplots(1, 2, figsize=(11, 4.2))
     band(ax[0], v, pc, C["blue"], "95 % Monte Carlo band")
     ax[0].plot(v, nom["p_electrical"], color=C["blue"], lw=2, label="nominal")
-    ax[0].plot(v, nom["p_electrical_sim"], color=C["grey"], lw=1.2, ls="--",
-               label="simulator power model (no translational lift)")  # fmt: skip
     vb, vr = nominal["v_best_endurance"], nominal["v_best_range"]
     pr = float(np.interp(vr, v, nom["p_electrical"]))
     ax[0].plot(
@@ -278,7 +276,7 @@ def main() -> None:
         "# Performance summary", "",
         f"Parameters: `{a.params or 'packaged nominal'}`; ISA{a.delta_t:+g} K at {a.altitude:g} m "
         f"(rho = {model.rho:.3f} kg/m^3); Monte Carlo n = {mc.n} ({mc.method}, seed {a.seed}, "
-        f"{mc.n_failed} failed); power model `{cfg.power_model}`, kappa = {cfg.kappa}.", "",
+        f"{mc.n_failed} failed); rotor power model `vehicle.rotor_power`, kappa = {params.rotor.kappa}, k_mu = {params.rotor.k_mu}.", "",
         "Intervals are the 2.5 / 97.5 % percentiles of the Monte Carlo output with the 95 % "
         "bootstrap CI of the percentile in brackets. **Dispersions** (source `assumed` unless identified):", "",
         "| parameter | mean | std | range | source |", "|---|---|---|---|---|",

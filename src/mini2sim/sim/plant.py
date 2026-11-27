@@ -23,17 +23,20 @@ Equations (all in :mod:`mini2sim.vehicle` and :mod:`mini2sim.core.eom`; restated
               + r_cp x F_par + [0,0,-h] x F_rotor-drag
     x_dot   = rigid_body_derivative(x, F, M)                              (gravity added there)
     w_dot   = (clip(w_cmd) - w) / tau_m
-    P_el    = sum(kQ (rho/rho0) w_i^3) / eta + P_avionics
+    P_el    = sum_i P_shaft,i(T_i, w_i, V_a, V_p) / eta + P_avionics   (vehicle.rotor_power)
     soc_dot = -I(soc, P_el) / (3600 Q),   E_el_dot = P_el      (see :mod:`mini2sim.sim.battery`)
 """
 
 from __future__ import annotations
+
+import math
 
 import numpy as np
 
 from mini2sim.core.eom import GRAVITY_NED
 from mini2sim.vehicle.model import Mini2Vehicle
 from mini2sim.vehicle.params import RHO0
+from mini2sim.vehicle.rotor_power import RotorPowerModel
 
 from .battery import BatteryModel
 
@@ -69,6 +72,8 @@ class FusedPlant:
         self._wmin, self._wmax = p.motor.omega_min, p.motor.omega_max
         self._eta = p.battery.drive_efficiency
         self._pav = p.battery.avionics_power
+        self.rotor_power = RotorPowerModel(p, vehicle.mass)
+        self._shaft = self.rotor_power.shaft_power
 
     # ------------------------------------------------------------------ helpers
     def clip_command(self, cmd: np.ndarray) -> np.ndarray:
@@ -79,9 +84,9 @@ class FusedPlant:
         """Sum of rotor thrusts at zero inflow [N] (used by the ground model)."""
         return float(self._kt * rho / RHO0 * np.sum(np.square(w)))
 
-    def electrical_power(self, w: np.ndarray, rho: float) -> float:
-        """Battery power [W] (same expression as :meth:`Mini2Vehicle.electrical_power`)."""
-        return float(self._kq * rho / RHO0 * np.sum(np.power(w, 3)) / self._eta + self._pav)
+    def electrical_power(self, s: np.ndarray, wind_ned: np.ndarray, rho: float) -> float:
+        """Battery power [W] at state ``s`` (rigid body + motors), single rotor model."""
+        return self.vehicle.electrical_power(s[13:17], rho, s[:13], wind_ned)
 
     # ------------------------------------------------------------------ derivative
     def derivative(
@@ -179,9 +184,14 @@ class FusedPlant:
         out[14] = (c2 - w2) * inv_tau
         out[15] = (c3 - w3) * inv_tau
         out[16] = (c4 - w4) * inv_tau
-        # battery
-        p_el = kqs * (w1 * w1 * w1 + w2 * w2 * w2 + w3 * w3 * w3 + w4 * w4 * w4) / self._eta
-        p_el += self._pav
+        # battery: shaft power of the shared rotor model (induced, axial work, profile)
+        shaft, v_p, v_a = self._shaft, math.hypot(ua, va), -wa
+        p_el = (
+            shaft(thr[0], w1, rho, v_a, v_p)
+            + shaft(thr[1], w2, rho, v_a, v_p)
+            + shaft(thr[2], w3, rho, v_a, v_p)
+            + shaft(thr[3], w4, rho, v_a, v_p)
+        ) / self._eta + self._pav
         out[SOC] = self.battery.soc_rate_scalar(soc, p_el)
         out[ENERGY] = p_el
         return np.array(out)
@@ -198,7 +208,7 @@ class FusedPlant:
         out = np.empty(N_STATE)
         out[:13] = rigid_body_derivative(s[:13], f, mom, veh.mass, veh.inertia, self.gravity)
         out[13:17] = veh.motor_derivative(s[13:17], cmd)
-        p_el = veh.electrical_power(s[13:17], rho)
+        p_el = veh.electrical_power(s[13:17], rho, s[:13], wind_ned)
         out[SOC] = self.battery.soc_rate_scalar(float(s[SOC]), p_el)
         out[ENERGY] = p_el
         return out
