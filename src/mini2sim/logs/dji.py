@@ -46,6 +46,9 @@ DEFAULT_MODE_MAP: dict[str, str] = {
     "GPSSport": "S",  # 'Sport' in the DJI app (documented in the crate source)
     "Cinematic": "C",  # (UNVERIFIED for Mini 2)
     "GPSGentle": "C",  # (UNVERIFIED for Mini 2)
+    # Mini 2 real logs (2026-11-30): Cine mode is reported as 'Tripod'; the steady
+    # cruise speed in these segments (6.0 m/s) matches the Cine limit, not Normal/Sport.
+    "Tripod": "C",
 }
 # States that are transient and carry no mode information: the last definite
 # C/N/S value is held through them.

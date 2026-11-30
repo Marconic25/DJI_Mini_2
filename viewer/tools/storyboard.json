@@ -1,0 +1,11 @@
+[
+  {"card": ["DJI Mini 2 · identified 6-DoF model", "A real flight log next to the simulator, driven by the same pilot sticks and flight modes"], "from": 3, "hold": 4, "cam": "chase", "replay": 1},
+  {"from": 0, "to": 55, "speed": 5, "cam": "chase", "caption": "Take-off. The simulator receives only the pilot's sticks and the flight mode."},
+  {"from": 255, "to": 420, "speed": 7, "cam": "chase", "caption": "Normal mode. Every 20 s the model is re-initialised from the log (cyan pulse); in between it predicts on its own."},
+  {"from": 420, "to": 520, "speed": 8, "cam": "top", "caption": "The white line is the position error after up to 20 s of free prediction."},
+  {"from": 603, "to": 700, "speed": 5, "cam": "chase", "caption": "Sport mode, up to 16 m/s and 40° of tilt."},
+  {"from": 700, "to": 756, "speed": 5, "cam": "ground", "caption": "The same pass seen from the ground."},
+  {"from": 756, "to": 862, "speed": 8, "cam": "chase", "caption": "Cine mode and landing."},
+  {"from": 250, "to": 600, "speed": 20, "cam": "map", "replay": 0, "caption": "Open loop over the whole flight: no re-initialisation, so small heading errors accumulate into hundreds of metres."},
+  {"card": ["20 s prediction: median error 1.9 m, 95th percentile 17.9 m", "Drag, wind, battery, closed-loop response and stick curves identified from 4 real flights · verified against NASA 6-DoF check-cases"], "from": 600, "hold": 5, "cam": "map", "replay": 1}
+]

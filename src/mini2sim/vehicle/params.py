@@ -193,6 +193,13 @@ class AutopilotParams:
 
     modes: dict[str, ModeLimits]
     stick_deadband: float = 0.03
+    #: stick shaping ("expo") after the dead band: ``(1 - e) s + e s^3``.  0 = linear.
+    #: ``stick_expo_h`` acts on pitch/roll (horizontal speed command), ``stick_expo_yaw`` on the
+    #: yaw-rate command, ``stick_expo_v`` on the throttle (vertical speed command).
+    #: Identified by :mod:`mini2sim.sysid.stick_curve`.
+    stick_expo_h: float = 0.0
+    stick_expo_yaw: float = 0.0
+    stick_expo_v: float = 0.0
     vel_h_wn: float = 1.6
     vel_h_zeta: float = 0.95
     vel_v_wn: float = 3.0

@@ -1,0 +1,26 @@
+# Work package 9 (calibration on real flights, stick shaping, 3D replay viewer and video).
+requirements:
+  - id: LOG-REQ-020
+    title: Cine mode of the Mini 2 recognised
+    text: The DJI adapter shall map the flight state 'Tripod', which the Mini 2 reports with the mode switch in Cine (verified on the flights of 2026-11-30, steady full-stick speed 6.0 m/s), to flight mode C.
+    method: test
+    category: logs
+    status: baseline
+  - id: VEH-REQ-020
+    title: Stick shaping of the equivalent autopilot
+    text: The equivalent autopilot shall shape the pitch/roll, throttle and yaw sticks after the dead band with (1 - e) s + e s^3 (separate e per channel), so that full stick still commands the mode limit, half stick commands (1 - 3e/4)/2 of it, and e = 0 reproduces the linear autopilot exactly.
+    method: test
+    category: vehicle
+    status: baseline
+  - id: ID-REQ-010
+    title: Stick-curve identification recovers truth
+    text: sysid.stick_curve shall recover the expo e within 0.02 and the full-stick gain of every mode within 2 % from quasi-steady synthetic data with 0.5 deg/s (yaw) or 0.1 m/s (speed) noise, and report a warning when only full-stick data are present.
+    method: test
+    category: sysid
+    status: baseline
+  - id: VIZ-REQ-001
+    title: Replay export for the 3D viewer
+    text: scripts/export_replay.py (mini2sim.viz.export_replay) shall write, on the log time grid, the logged and simulated position and attitude of every replay with null where the simulation does not run, the window start times and the horizontal error equal to ReplayResult.error, and shall not export geodetic coordinates unless asked to.
+    method: test
+    category: tooling
+    status: baseline
