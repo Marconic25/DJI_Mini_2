@@ -60,6 +60,16 @@ drops to 10.6 m ([details](docs/calibration.md#7-open-loop-drift-study)). The sa
 
 ![Replay error growth before and after the stick-curve identification](docs/img/replay_before_after.png)
 
+**Compared with published work.** Binned by prediction horizon, the horizontal error is
+0.04 m (mean) at 0.5 s, 0.9 m at 5 s and 4.2 m at 20 s. For comparison, a nano-drone
+identification benchmark reports 0.13 m at 0.5 s for its physics model, indoors with motion
+capture. Every clean stick step of the logs is also replayed alone and checked against
+FAA-style tolerance bands (±10 % or an absolute value). Pitch and throttle steps pass. Lateral
+speed in Normal mode and yaw at partial stick do not, and these are the next model changes
+([details](docs/calibration.md#8-fidelity-metrics-in-the-form-of-the-literature)).
+
+![Stick steps against tolerance bands](docs/img/fidelity_steps.png)
+
 **Honest scope.** The 30 November flight was also used for identification, so these numbers show
 how well the identified model reproduces the data it came from, not a held-out validation. A
 dedicated validation flight is planned (see [validation](docs/validation.md)); the full held-out
