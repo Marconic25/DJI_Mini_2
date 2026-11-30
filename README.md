@@ -6,7 +6,7 @@ aerospace simulations are: **requirements, verification against NASA check-cases
 on synthetic truth first, validation against real flights, and a traceability matrix generated
 in CI.**
 
-![Replay of a real flight: the logged aircraft (dark) and the simulator flown with the same pilot sticks (cyan)](docs/img/viewer_chase.png)
+![Replay of a real flight in Sport mode: the logged aircraft (dark) and the simulator flown with the same pilot sticks (cyan)](docs/img/replay.gif)
 
 *3D replay viewer: the aircraft as logged (dark model, orange trail) and the identified model
 (cyan) driven only by the pilot's recorded sticks and flight modes. Every 20 s the model is
