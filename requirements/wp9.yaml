@@ -1,0 +1,44 @@
+# Work package 9 (calibration on real flights, stick shaping, 3D replay viewer and video).
+requirements:
+  - id: LOG-REQ-020
+    title: Cine mode of the Mini 2 recognised
+    text: The DJI adapter shall map the flight state 'Tripod', which the Mini 2 reports with the mode switch in Cine (verified on the flights of 2026-11-30, steady full-stick speed 6.0 m/s), to flight mode C.
+    method: test
+    category: logs
+    status: baseline
+  - id: VEH-REQ-020
+    title: Stick shaping of the equivalent autopilot
+    text: The equivalent autopilot shall shape the pitch/roll, throttle and yaw sticks after the dead band with (1 - e) s + e s^3 (separate e per channel), so that full stick still commands the mode limit, half stick commands (1 - 3e/4)/2 of it, and e = 0 reproduces the linear autopilot exactly.
+    method: test
+    category: vehicle
+    status: baseline
+  - id: ID-REQ-010
+    title: Stick-curve identification recovers truth
+    text: sysid.stick_curve shall recover the expo e within 0.02 and the full-stick gain of every mode within 2 % from quasi-steady synthetic data with 0.5 deg/s (yaw) or 0.1 m/s (speed) noise, and report a warning when only full-stick data are present.
+    method: test
+    category: sysid
+    status: baseline
+  - id: VIZ-REQ-001
+    title: Replay export for the 3D viewer
+    text: scripts/export_replay.py (mini2sim.viz.export_replay) shall write, on the log time grid, the logged and simulated position and attitude of every replay with null where the simulation does not run, the window start times and the horizontal error equal to ReplayResult.error, and shall not export geodetic coordinates unless asked to.
+    method: test
+    category: tooling
+    status: baseline
+  - id: VIZ-REQ-002
+    title: Camera footage located in a flight log from the image motion
+    text: mini2sim.viz.video_sync.locate_clip shall find, among candidate raw logs, the flight and the start time of an on-board video clip from the image motion alone (yaw and climb cues), within 0.2 s on synthetic footage, including footage without any yaw motion.
+    method: test
+    category: tooling
+    status: baseline
+  - id: VEH-REQ-021
+    title: Braking law and drag-compensated acceleration limit
+    text: The equivalent autopilot shall offer, opt-in with legacy defaults, (a) a braking law with the horizontal sticks centred, acceleration -brake_gain_h * v limited to the mode max_decel_h, handing over to position hold without residual creep, and (b) a horizontal acceleration limit applied beyond the drag-compensating acceleration, so that the steady full-stick speed equals the mode limit in a headwind.
+    method: test
+    category: vehicle
+    status: baseline
+  - id: VAL-REQ-010
+    title: Fidelity metrics comparable with the literature and with simulator qualification
+    text: mini2sim.validation.fidelity shall report the replay error versus prediction horizon (MAE, median, 95th percentile of horizontal and vertical position, horizontal speed and heading, horizon-0 samples excluded) and shall detect clean stick steps in a log, replay each from the logged state and judge steady response, response time and overshoot against tolerances that are the less restrictive of a relative and an absolute value; the true model shall pass every step of a synthetic flight and a model with a 30 % lower speed limit shall fail the steady criterion.
+    method: test
+    category: tooling
+    status: baseline

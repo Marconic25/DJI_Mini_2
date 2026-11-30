@@ -1,0 +1,8 @@
+name: hover_60s
+description: FT-01, 60 s hover in calm air at 30 m, normal mode, all sticks centred (power / noise-floor baseline).
+seed: 1
+initial: {height: 30.0, soc: 0.95}
+sim: {truth_rate_hz: 100}
+output_rate_hz: 10
+inputs:
+  - {do: hold, dur: 60.0, kind: hover, mode: N}

@@ -1,0 +1,56 @@
+# Work package 4 (simulator and synthetic data): requirements beyond the baseline.
+requirements:
+  - id: SIM-REQ-030
+    title: Simulator output passes the log schema
+    text: Every packaged scenario shall run and its noise-free log (Simulator output) and its synthetic log (sensor noise, quantisation) shall pass validate_flight_log, with attrs source = 'synthetic' and the truth parameters attached.
+    method: test
+    category: simulation
+    status: baseline
+  - id: SIM-REQ-031
+    title: Hover station keeping
+    text: Started in hover trim without wind, the simulated aircraft shall hold its position within 0.1 m (horizontal and vertical) for 60 s; started with an initial velocity and attitude disturbance it shall return to rest within 0.05 m/s.
+    method: test
+    category: simulation
+    status: baseline
+  - id: SIM-REQ-032
+    title: Energy budget
+    text: Over a flight with climbs, legs and hovers, the integrated electrical energy drawn from the pack plus the internal resistive loss shall equal the drop of the stored chemical energy computed from the state of charge within 1 %, and the electrical energy integral shall equal the time integral of the electrical power within 1 %.
+    method: test
+    category: simulation
+    status: baseline
+  - id: SIM-REQ-033
+    title: Determinism
+    text: The same scenario (including Dryden turbulence) and the same noise seed shall produce bit-identical truth and synthetic logs; a different seed shall produce different noise.
+    method: test
+    category: simulation
+    status: baseline
+  - id: SIM-REQ-034
+    title: Ground model
+    text: The aircraft shall never penetrate the ground plane (height >= 0), shall stay parked (zero velocity, level attitude, is_flying false) while the rotor thrust is below the weight, and shall lift off when the thrust exceeds the weight.
+    method: test
+    category: simulation
+    status: baseline
+  - id: SIM-REQ-035
+    title: Fast plant equals reference model
+    text: The fused scalar plant derivative shall equal the composition of Mini2Vehicle.forces_moments and the core rigid-body EOM to 1e-9 relative, and a closed-loop run with either path shall agree within 1e-6 m.
+    method: test
+    category: simulation
+    status: baseline
+  - id: SIM-REQ-036
+    title: DJI-like resolution of synthetic logs
+    text: Synthetic logs shall carry the resolutions of the DJI record (velocity 0.1 m/s, height 0.1 m, angles 0.1 deg, sticks in integer counts of the 364..1684 range, battery charge in percent), the configured noise levels, optional latency and Gauss-Markov drift, and battery fields held between updates.
+    method: test
+    category: simulation
+    status: baseline
+  - id: SIM-REQ-037
+    title: Run time
+    text: A 600 s scenario at dt = 2 ms with the equivalent autopilot shall run in less than 60 s wall time on the reference machine (documented in docs/simulator.md).
+    method: test
+    category: simulation
+    status: baseline
+  - id: SIM-REQ-038
+    title: Physics consistency
+    text: The simulation shall be insensitive to the integration step (positions after a 10 s step manoeuvre differ by less than 0.02 m between dt = 2 ms and 1 ms) and shall use the ISA density at the true altitude (air density column equal to the ISA value, hover rotor speed increasing with altitude).
+    method: test
+    category: simulation
+    status: baseline
