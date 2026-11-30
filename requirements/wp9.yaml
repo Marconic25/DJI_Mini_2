@@ -24,3 +24,9 @@ requirements:
     method: test
     category: tooling
     status: baseline
+  - id: VIZ-REQ-002
+    title: Camera footage located in a flight log from the image motion
+    text: mini2sim.viz.video_sync.locate_clip shall find, among candidate raw logs, the flight and the start time of an on-board video clip from the image motion alone (yaw and climb cues), within 0.2 s on synthetic footage, including footage without any yaw motion.
+    method: test
+    category: tooling
+    status: baseline
