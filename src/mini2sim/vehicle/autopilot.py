@@ -85,6 +85,13 @@ def _deadband(x: float, db: float) -> float:
     return math.copysign(1.0, x) * (abs(x) - db) / (1.0 - db)
 
 
+def _expo(x: float, e: float) -> float:
+    """Stick shaping ``(1 - e) x + e x^3`` (odd, monotonic for ``0 <= e <= 1``, 1 at full stick)."""
+    if e == 0.0:
+        return x
+    return (1.0 - e) * x + e * x * x * x
+
+
 def _yaw_of(q0: float, q1: float, q2: float, q3: float) -> float:
     """Yaw of the (normalised) quaternion; gimbal lock delegates to the core routine."""
     n = math.sqrt(q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3)
@@ -219,10 +226,10 @@ class EquivalentAutopilot:
             self._psi_d = psi
         st = sticks if isinstance(sticks, Sticks) else Sticks(*sticks)
         db = ap.stick_deadband
-        pitch = _deadband(st.rc_pitch, db)
-        roll = _deadband(st.rc_roll, db)
-        thr = _deadband(st.rc_throttle, db)
-        yaw_st = _deadband(st.rc_yaw, db)
+        pitch = _expo(_deadband(st.rc_pitch, db), ap.stick_expo_h)
+        roll = _expo(_deadband(st.rc_roll, db), ap.stick_expo_h)
+        thr = _expo(_deadband(st.rc_throttle, db), ap.stick_expo_v)
+        yaw_st = _expo(_deadband(st.rc_yaw, db), ap.stick_expo_yaw)
 
         # ---- horizontal velocity command (NED) --------------------------------
         sh0, sh1 = pitch, roll

@@ -108,7 +108,10 @@ The Mini 2 RC also has a three-position mode switch which the *raw* record expos
 (`One`/`Two`/`Three`, `record/rc.rs` L42-43 and L70-115) but which is **not** part of the normalised frame (`frame/rc.rs`);
 the doc comments there describe positions per product family and do not say which one is Cine on a Mini 2.
 
-Default mapping (`DEFAULT_MODE_MAP` in `logs/dji.py`): `GPSAtti -> N`, `GPSSport -> S`, `Cinematic -> C`, `GPSGentle -> C`.
+Default mapping (`DEFAULT_MODE_MAP` in `logs/dji.py`): `GPSAtti -> N`, `GPSSport -> S`, `Tripod -> C`, `Cinematic -> C`, `GPSGentle -> C`.
+
+**Verified on real Mini 2 logs (2026-11-30):** with the switch in Cine the aircraft reports `Tripod`; the steady full-stick
+cruise speed in those segments is 6.0 m/s, the Cine limit (Normal 7.5 m/s, Sport 15 m/s in the same flight).
 Only `GPSSport -> S` is documented; the others are the most probable encoding and **must be checked**
 (section 3). If the Mini 2 reports Cine through another variant it appears as `OTHER`, which the adapter does not hide.
 

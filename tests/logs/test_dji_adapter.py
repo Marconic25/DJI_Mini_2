@@ -208,6 +208,18 @@ def test_flight_mode_mapping(df):
     assert modes[0] == "OTHER"  # EngineStart
 
 
+@pytest.mark.req("LOG-REQ-020")
+def test_tripod_is_cine(raw):
+    import copy
+
+    r = copy.deepcopy(raw)
+    frames = r["frames"] if isinstance(r, dict) else r
+    assert frames[3]["osd"]["flycState"] == "GPSAtti"  # becomes row 2 of the log
+    frames[3]["osd"]["flycState"] = "Tripod"
+    d = frames_to_flight_log(r, DjiMapping())
+    assert d["flight_mode"][2] == "C"
+
+
 @pytest.mark.req("LOG-REQ-001")
 def test_mode_map_is_configurable(raw):
     m = DjiMapping(mode_map={"GPSAtti": "C", "GPSSport": "N"})
