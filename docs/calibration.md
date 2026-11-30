@@ -2,7 +2,7 @@
 
 Package `mini2sim.sysid.stick_curve`, `mini2sim.viz`; scripts `build_calibrated_model.py`,
 `export_replay.py`, `figures_calibration.py`; viewer `viewer/`; requirements
-`requirements/wp9.yaml` (LOG-REQ-020, VEH-REQ-020, ID-REQ-010, VIZ-REQ-001, VIZ-REQ-002).
+`requirements/wp9.yaml` (LOG-REQ-020, VEH-REQ-020, VEH-REQ-021, ID-REQ-010, VIZ-REQ-001, VIZ-REQ-002, VAL-REQ-010).
 
 ## 1. Data
 
@@ -185,3 +185,67 @@ correction, which is what the re-initialisation windows do.
 Open items: refit the drag including Sport legs (the logs want a larger drag area); a ground
 contact guard in the replay (on 16:09 the open-loop model sinks 1-2 m too far, touches the
 ground at 240 s and never lifts off); a turning C-mode flight and a stop in C for `max_decel_h`.
+
+## 8. Fidelity metrics in the form of the literature
+
+`mini2sim.validation.fidelity` and `scripts/fidelity_report.py` (VAL-REQ-010) report the model
+the way comparable work does, so the numbers can be put next to published ones:
+
+```bash
+python scripts/fidelity_report.py build/calibrated.yaml FLIGHT.json [...] --out build/fidelity [--held-out]
+```
+
+**Error versus prediction horizon.** Learned and physics-based multirotor models are compared by
+their open-loop multi-step prediction error as a function of the horizon (e.g. the nano-drone
+benchmark of Busetto et al. 2025: position MAE at 0.5 s). The windowed replay gives exactly
+that: every sample's error is binned by the time since its re-initialisation. On the 12:31 and
+16:09 flights (pooled, 20 s windows; both used for calibration):
+
+| Horizon | Horizontal MAE | Horizontal p95 | Vertical p95 | Speed p95 | Heading p95 |
+|---|---|---|---|---|---|
+| 0.5 s | 0.04 m | 0.11 m | 0.18 m | 0.28 m/s | 3.3 deg |
+| 2 s | 0.32 m | 1.4 m | 0.8 m | 1.4 m/s | 6.8 deg |
+| 5 s | 0.94 m | 4.1 m | 1.6 m | 1.4 m/s | 12 deg |
+| 10 s | 2.1 m | 8.0 m | 1.9 m | 1.2 m/s | 12 deg |
+| 20 s | 4.2 m | 21 m | 2.7 m | 2.3 m/s | 14 deg |
+
+For reference, the benchmark reports a position MAE at 0.5 s of 0.13 m for a physics model,
+0.11 m with a learned residual and 0.26 m for an LSTM, on a 45 g quadrotor indoors with motion
+capture at 100 Hz. A PX4/Gazebo digital twin of a 6 kg quadrotor reports a trajectory RMSE of
+3.4-4.4 m over whole autonomous missions, where the autopilot tracking the waypoints keeps the
+position anchored (not comparable with a replay from sticks). The comparison is indicative
+only: different vehicles, sensors and manoeuvres.
+
+![Error versus horizon](img/fidelity_horizon.png)
+
+**Stick steps against tolerance bands.** Simulator qualification (FAA 14 CFR Part 60, rotorcraft
+fidelity criteria) checks specific manoeuvres against tolerances such as ±10 % of the response
+or an absolute value, whichever is less restrictive. Every clean stick step of a log (stick
+centred, then moved and held; or released after a hold; other sticks centred, one mode) is
+replayed on its own from the logged state, 1.5 s before the step, and three criteria are
+checked: steady response ±10 % or 0.3 m/s (speed), 0.2 m/s (climb), 3 deg/s (yaw); response
+time (63 % for an onset, 90 % settled for a release) ±20 % or 0.3 s; overshoot ±10 % of the
+step.
+
+| Channel | Onsets passed | Releases passed |
+|---|---|---|
+| pitch (forward speed) | 7 / 7 | 4 / 4 |
+| roll (lateral speed) | 2 / 6 | 2 / 3 |
+| throttle (climb rate) | 8 / 9 | 4 / 4 |
+| yaw (yaw rate) | 5 / 7 | 0 / 1 |
+
+![Stick steps](img/fidelity_steps.png)
+
+The failures are informative:
+
+* **Lateral speed in Normal mode.** The aircraft reaches 8.4-8.8 m/s sideways at full roll
+  stick, against 7.8 m/s forwards; the model uses one horizontal speed limit for both axes.
+  A separate lateral limit (or a non-circular limit) is the next model change.
+* **Yaw at partial stick.** The model overshoots by about 30 % when the yaw rate is below the
+  mode limit (the aircraft: 3-7 %); at full stick the rate saturates and both agree. The yaw
+  rate loop of the equivalent autopilot is underdamped and should be identified from these
+  steps.
+* One throttle onset: the aircraft overshoots a full descent by 14 %; the model does not.
+
+These numbers come from flights that were also used for calibration. The held-out flight is the
+real test: run the same command on it with `--held-out`.

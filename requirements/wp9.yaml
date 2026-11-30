@@ -36,3 +36,9 @@ requirements:
     method: test
     category: vehicle
     status: baseline
+  - id: VAL-REQ-010
+    title: Fidelity metrics comparable with the literature and with simulator qualification
+    text: mini2sim.validation.fidelity shall report the replay error versus prediction horizon (MAE, median, 95th percentile of horizontal and vertical position, horizontal speed and heading, horizon-0 samples excluded) and shall detect clean stick steps in a log, replay each from the logged state and judge steady response, response time and overshoot against tolerances that are the less restrictive of a relative and an absolute value; the true model shall pass every step of a synthetic flight and a model with a 30 % lower speed limit shall fail the steady criterion.
+    method: test
+    category: tooling
+    status: baseline
