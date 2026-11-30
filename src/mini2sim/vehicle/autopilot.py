@@ -128,6 +128,11 @@ class EquivalentAutopilot:
         self._kp_r = tuple(2 * z * w for z, w in zip(zeta, wn, strict=True))
         self._ki_r = tuple(w**2 for w in wn)
         self._err_max = float(np.deg2rad(ap.yaw_error_max_deg))
+        # drag-compensating acceleration per unit ground speed (``accel_limit_net``), horizontal,
+        # at the hover rotor speed: a_c = (kq |v| + kl) v / m
+        w_h = math.sqrt(self.mass * G0 / (4.0 * params.rotor.kt))
+        self._kl_h = params.aero.rotor_drag_k * 4.0 * w_h / self.mass
+        self._kq_h = 0.5 * RHO0 * 0.5 * (params.aero.cda[0] + params.aero.cda[1]) / self.mass
         self.reset()
 
     # ------------------------------------------------------------------ state
@@ -279,12 +284,31 @@ class EquivalentAutopilot:
         ah0 = ki_h * ih0 - kp_h * v0
         ah1 = ki_h * ih1 - kp_h * v1
         limited_h = False
+        braking = ap.brake_gain_h > 0.0 and n == 0.0 and self._hold_h is None
+        if braking:  # stick release: brake law; the integrators track it (bumpless hand-over)
+            ah0 = -ap.brake_gain_h * v0
+            ah1 = -ap.brake_gain_h * v1
+            m = math.sqrt(ah0 * ah0 + ah1 * ah1)
+            lim_b = lim.max_decel_h if lim.max_decel_h > 0.0 else lim.max_accel_h
+            if m > lim_b:
+                ah0 *= lim_b / m
+                ah1 *= lim_b / m
+            ih0 = (ah0 + kp_h * v0) / ki_h
+            ih1 = (ah1 + kp_h * v1) / ki_h
+        c0 = c1 = 0.0
+        if ap.accel_limit_net and not braking:  # acceleration that balances the drag
+            kc = self._kq_h * math.hypot(v0, v1) + self._kl_h
+            c0, c1 = kc * v0, kc * v1
+        ah0 -= c0
+        ah1 -= c1
         m = math.sqrt(ah0 * ah0 + ah1 * ah1)
-        if m > lim.max_accel_h:
+        if not braking and m > lim.max_accel_h:
             s = lim.max_accel_h / m
             ah0 *= s
             ah1 *= s
             limited_h = True
+        ah0 += c0
+        ah1 += c1
 
         iv_new = self._int_v_d + (vcd - v2) * dt
         a_d = self._ki_v * iv_new - self._kp_v * v2
