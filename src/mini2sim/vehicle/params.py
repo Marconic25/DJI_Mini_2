@@ -175,6 +175,8 @@ class ModeLimits:
     max_tilt_deg: float
     max_accel_h: float
     max_yaw_rate_deg_s: float
+    #: horizontal deceleration limit while braking (sticks centred); 0 = use ``max_accel_h``
+    max_decel_h: float = 0.0
 
     @property
     def max_tilt(self) -> float:
@@ -193,6 +195,13 @@ class AutopilotParams:
 
     modes: dict[str, ModeLimits]
     stick_deadband: float = 0.03
+    #: stick shaping ("expo") after the dead band: ``(1 - e) s + e s^3``.  0 = linear.
+    #: ``stick_expo_h`` acts on pitch/roll (horizontal speed command), ``stick_expo_yaw`` on the
+    #: yaw-rate command, ``stick_expo_v`` on the throttle (vertical speed command).
+    #: Identified by :mod:`mini2sim.sysid.stick_curve`.
+    stick_expo_h: float = 0.0
+    stick_expo_yaw: float = 0.0
+    stick_expo_v: float = 0.0
     vel_h_wn: float = 1.6
     vel_h_zeta: float = 0.95
     vel_v_wn: float = 3.0
@@ -210,6 +219,15 @@ class AutopilotParams:
     rate_yaw_wn: float = 8.0
     rate_yaw_zeta: float = 1.0
     yaw_error_max_deg: float = 30.0
+    #: ``False`` (legacy): ``max_accel_h`` caps the *total* horizontal thrust acceleration, so the
+    #: drag at high speed eats into it and the steady speed depends on the wind.  ``True``: it caps
+    #: the acceleration *beyond* the drag-compensating part (what a step from rest measures), and
+    #: the steady speed is then the stick limit whatever the wind (the tilt limit still applies).
+    accel_limit_net: bool = False
+    #: braking with the horizontal sticks centred: the acceleration command is ``-brake_gain_h * v``
+    #: (limited to the mode ``max_decel_h``) until the hold latches; 0 = legacy (the normal I-P
+    #: velocity loop tracks a zero command).  The Mini 2 stops about twice as fast as it speeds up.
+    brake_gain_h: float = 0.0
 
 
 @dataclass(frozen=True)
