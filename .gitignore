@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+# Real flight data never goes in the repo
+data/raw/*
+!data/raw/.gitkeep
+# DJI credentials / keychains
+*.keychain.json
+.env

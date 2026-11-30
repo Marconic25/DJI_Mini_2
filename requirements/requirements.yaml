@@ -1,0 +1,110 @@
+# Requirements baseline. Every test that verifies a requirement is marked
+# @pytest.mark.req("<ID>"). The traceability matrix is generated from this file
+# plus the pytest results (python -m mini2sim.vv.traceability).
+#
+# Fields: id, title, text, method (test|analysis|inspection|demonstration),
+#         category, status (baseline|tbd), rationale.
+requirements:
+  # ---- Simulation core (verification) --------------------------------------
+  - id: SIM-REQ-001
+    title: Quaternion normalisation
+    text: The quaternion norm shall deviate from 1 by less than 1e-9 after 60 s of integration at dt = 1 ms with arbitrary body rates up to 10 rad/s.
+    method: test
+    category: core
+    status: baseline
+  - id: SIM-REQ-002
+    title: Integrator order
+    text: The fixed-step RK4 integrator shall exhibit 4th-order global convergence (observed order 3.8-4.2) on torque-free rigid-body rotation.
+    method: test
+    category: core
+    status: baseline
+  - id: SIM-REQ-003
+    title: Conservation laws
+    text: For a torque-free rigid body, rotational kinetic energy and inertial angular momentum shall be conserved to a relative error below 1e-8 over 60 s at dt = 1 ms.
+    method: test
+    category: core
+    status: baseline
+  - id: SIM-REQ-010
+    title: NESC atmospheric check-cases
+    text: The simulator shall reproduce NESC 6-DoF atmospheric check-cases 1, 2 and 3 within the tolerances documented in mini2sim.verification.nesc.
+    method: test
+    category: core
+    status: baseline
+    rationale: NASA/TM-2015-218675 is the industry reference for 6-DoF simulation verification.
+  - id: SIM-REQ-020
+    title: Standard atmosphere
+    text: Atmospheric pressure, temperature and density shall match ISA tabulated values between 0 and 11 km within 0.1 %.
+    method: test
+    category: env
+    status: baseline
+  - id: SIM-REQ-021
+    title: Dryden turbulence statistics
+    text: Generated Dryden turbulence shall match the target RMS intensities within 10 % over a 600 s realisation.
+    method: test
+    category: env
+    status: baseline
+  # ---- Vehicle model ---------------------------------------------------------
+  - id: VEH-REQ-001
+    title: Hover trim
+    text: A hover trim shall exist for the nominal parameters with at least 30 % thrust margin.
+    method: test
+    category: vehicle
+    status: baseline
+  - id: VEH-REQ-002
+    title: Mode limits
+    text: In closed loop, the equivalent autopilot shall respect the C/N/S mode limits on horizontal speed, climb rate, descent rate and tilt angle.
+    method: test
+    category: vehicle
+    status: baseline
+  - id: VEH-REQ-003
+    title: Mixer consistency
+    text: The mixer shall map total thrust and body moments to motor commands and back with relative error below 1e-12 when unsaturated.
+    method: test
+    category: vehicle
+    status: baseline
+  # ---- Flight logs -----------------------------------------------------------
+  - id: LOG-REQ-001
+    title: Field mapping
+    text: The DJI log adapter shall map every field listed in docs/data_pipeline.md with the documented unit and frame conversions.
+    method: test
+    category: logs
+    status: baseline
+  - id: LOG-REQ-002
+    title: Manoeuvre segmentation
+    text: Segmentation shall detect every manoeuvre of the flight-test plan in synthetic logs, with boundaries within 0.5 s of truth.
+    method: test
+    category: logs
+    status: baseline
+  - id: LOG-REQ-003
+    title: Schema conformance
+    text: Every flight log produced by the adapter or the synthetic generator shall pass validate_flight_log.
+    method: test
+    category: logs
+    status: baseline
+  # ---- System identification -------------------------------------------------
+  - id: ID-REQ-001
+    title: Synthetic truth recovery
+    text: The identification pipeline shall recover synthetic truth parameters within 5 % on noise-free logs and within 2 sigma of the reported uncertainty on noisy 10 Hz logs.
+    method: test
+    category: sysid
+    status: baseline
+  # ---- Validation and performance ------------------------------------------
+  - id: VAL-REQ-001
+    title: Replay accuracy
+    text: On held-out real flights, horizontal position error shall stay below TBD m over a 20 s replay horizon driven by the recorded sticks.
+    method: test
+    category: validation
+    status: tbd
+    rationale: Threshold set after the first flight campaign.
+  - id: VAL-REQ-002
+    title: Hover endurance prediction
+    text: Predicted hover endurance shall be within 10 % of the measured endurance.
+    method: test
+    category: validation
+    status: tbd
+  - id: PERF-REQ-001
+    title: Endurance and range speeds
+    text: Best-endurance and best-range speeds shall be reported with 95 % confidence intervals derived from Monte Carlo over the identified parameter uncertainty.
+    method: analysis
+    category: performance
+    status: baseline

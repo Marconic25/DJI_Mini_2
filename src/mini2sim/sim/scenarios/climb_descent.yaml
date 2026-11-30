@@ -1,0 +1,12 @@
+name: climb_descent
+description: FT-07, climbs and descents at full and half throttle stick (8 s) in Normal mode from 25 m.
+seed: 5
+initial: {height: 25.0, soc: 0.95}
+output_rate_hz: 10
+inputs:
+  - {do: hold, dur: 10.0, kind: hover, mode: N}
+  - {do: climb, amp: 1.0, dur: 8.0, rest: 6.0}
+  - {do: climb, amp: -1.0, dur: 8.0, rest: 6.0}
+  - {do: climb, amp: 0.5, dur: 8.0, rest: 6.0}
+  - {do: climb, amp: -0.5, dur: 8.0, rest: 6.0}
+  - {do: hold, dur: 4.0, kind: rest}

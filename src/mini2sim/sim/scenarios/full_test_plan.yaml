@@ -1,0 +1,7 @@
+name: full_test_plan
+description: All manoeuvre cards FT-01..FT-07 of docs/flight_test_plan.md in one calm-air flight (input of the sysid pipeline and of the segmentation test).
+seed: 6
+initial: {height: 40.0, soc: 1.0}
+output_rate_hz: 10
+inputs:
+  - {do: test_plan, hover_dur: 61.7, final_hover: 30.0, modes: [N, S]}
