@@ -30,3 +30,9 @@ requirements:
     method: test
     category: tooling
     status: baseline
+  - id: VEH-REQ-021
+    title: Braking law and drag-compensated acceleration limit
+    text: The equivalent autopilot shall offer, opt-in with legacy defaults, (a) a braking law with the horizontal sticks centred, acceleration -brake_gain_h * v limited to the mode max_decel_h, handing over to position hold without residual creep, and (b) a horizontal acceleration limit applied beyond the drag-compensating acceleration, so that the steady full-stick speed equals the mode limit in a headwind.
+    method: test
+    category: vehicle
+    status: baseline

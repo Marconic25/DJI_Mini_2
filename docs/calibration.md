@@ -73,6 +73,7 @@ Horizontal position error on the 30 November flight (8655 samples):
 | identification as delivered | – | 104 m | 185 m | 932 m |
 | + `Tripod` = Cine | 10.5 m | 43.9 m | 87.8 m | 840 m |
 | + stick curves | 8.1 m | 17.9 m | 31.2 m | 314 m |
+| + braking, net accel limit, ground speed limits, yaw refit (section 7) | – | 10.6 m | 21.8 m | 167 m |
 
 This flight was used for identification, so the table measures self-consistency, not
 prediction on unseen data. Remaining error sources: constant wind (gusts unknown), the
@@ -119,3 +120,68 @@ viewer/tools/compose_pip.sh build/video/replay_1246.mp4 CLIP.mp4 3 build/video/r
 The storyboard starts its first shot at the clip start converted to the export's time axis
 (raw time minus the height-matched shift, 4.5 s for this flight), after a 3 s title card,
 which is the `DELAY_S` of `compose_pip.sh`.
+
+## 7. Open-loop drift study
+
+Without re-initialisation the replay of the 12:31 flight drifted up to 314 m. Integrating the
+simulated ground velocity with one error source removed at a time splits the drift:
+
+| Removed from the simulated velocity | Max horizontal error |
+|---|---|
+| nothing (baseline) | 314 m |
+| heading error | 143 m |
+| speed-magnitude error | 315 m |
+| both | 67 m |
+| (logged velocity integrated, check of time base and frames) | 10 m |
+
+Nothing drifts while hovering (0.15 m over 200 s with centred sticks), so position hold and wind
+are not the problem; the error grows on every cruise leg as heading error times leg length plus
+a speed error. Causes, by size:
+
+1. **Heading.** The yaw error is a zero-mean random walk (7.8 deg rms per 20 s window). The
+   flight turns more than 1150 deg in total, so a few per cent of error in the stick-to-rate
+   curve adds up to 40-70 deg. A purely kinematic integration of the sticks shows the same, so
+   it is the curve, not the yaw dynamics.
+2. **Braking about twice too slow.** The aircraft stops from 7 m/s in 1.6-1.9 s (N, peak
+   4.5 m/s²) and from 14 m/s in 2.1 s (S, 6.9 m/s²); the model, braking with its acceleration
+   limits (2.65 / 5.8 m/s²), took 3.7-4.4 s and stopped 7 m too far on average, about 30 times
+   per flight.
+3. **Speed deficit.** `max_accel_h` capped the total thrust acceleration, so drag at 15 m/s
+   used up the budget and Sport legs saturated at 13.3 m/s instead of 15; with a heading error
+   the leg became a headwind and the deficit grew.
+4. **Speed limits identified air-relative** (wind removed) while both the aircraft and the
+   model hold ground velocity: ground-frame legs give 5.9 / 7.8 / 15.4 m/s.
+5. Velocity loop about 25 % too stiff in acceleration from rest (t50/t90).
+
+Not significant: wind estimate (zero wind changes the 20 s p95 by 0.2 m), stick delay, time
+base, mode mapping.
+
+Changes (VEH-REQ-021; opt-in, defaults keep the previous behaviour):
+
+* `AutopilotParams.brake_gain_h` and `ModeLimits.max_decel_h`: with the horizontal sticks
+  centred and before the hold latches, the acceleration command is `-brake_gain_h · v`, limited
+  to `max_decel_h`; the integrators track it so the hand-over to the hold is bumpless.
+* `AutopilotParams.accel_limit_net`: `max_accel_h` limits the acceleration beyond the
+  drag-compensating part, so the full-stick speed is the mode limit whatever the wind.
+
+Calibrated values (`calibrated_2026-11-30_v2.yaml`): `brake_gain_h = 2.0`, `max_decel_h`
+3.5 / 4.5 / 7.0 m/s² (C has no stops in the data, 3.5 is a guess), `max_speed_h`
+5.9 / 7.8 / 15.4 m/s (ground frame), `vel_h_wn = 1.0`, `accel_limit_net = true`, yaw expo 0.546
+and full-stick yaw rates 24.3 / 48.2 / 104.7 deg/s refitted on the heading integrated over
+30 s windows of the 16:09, 12:31 and 12:46 flights.
+
+| 12:31 flight | Open loop max / p95 / final | 20 s windows p95 / peak p95 |
+|---|---|---|
+| before | 314 / 268 / 151 m | 17.9 / 31.2 m |
+| after | 167 / 157 / 65 m | 10.6 / 21.8 m |
+
+On 16:09 (flying part) the 20 s p95 goes from 18.3 to 13.4 m. The yaw refit uses the 12:31
+flight, so its open-loop heading improvement is partly in-sample (leave-one-out on the heading
+alone: 57-95 deg on 12:31 instead of 39 deg). What remains is realistic for dead reckoning from
+sticks: even a perfect static yaw map leaves about 5 deg rms per 30 s, i.e. 20-30 deg after
+15 minutes, which on 150-250 m legs gives 100-150 m. Going lower needs a heading or position
+correction, which is what the re-initialisation windows do.
+
+Open items: refit the drag including Sport legs (the logs want a larger drag area); a ground
+contact guard in the replay (on 16:09 the open-loop model sinks 1-2 m too far, touches the
+ground at 240 s and never lifts off); a turning C-mode flight and a stop in C for `max_decel_h`.

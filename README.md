@@ -51,7 +51,11 @@ replay then drifts in heading at every partial-stick turn. `sysid.stick_curve` f
 ![Identified stick curves](docs/img/stick_curves.png)
 
 With the identified curves, the horizontal error 20 s after each re-initialisation on the
-30 November flight drops from 90 m to 32 m at the 95th percentile; the median is 7 m. The same flight also revealed that the Mini 2 reports Cine mode as the flight state
+30 November flight drops from 90 m to 32 m at the 95th percentile; the median is 7 m. An
+open-loop drift study then found a braking law twice as fast as the acceleration, a speed limit
+that drag was eating into, and ground-frame speed limits; with those the open-loop replay (no
+re-initialisation over 14 minutes) stays within 167 m instead of 314 m, and the 20 s-window p95
+drops to 10.6 m ([details](docs/calibration.md#7-open-loop-drift-study)). The same flight also revealed that the Mini 2 reports Cine mode as the flight state
 `Tripod`, which the adapter now maps.
 
 ![Replay error growth before and after the stick-curve identification](docs/img/replay_before_after.png)
