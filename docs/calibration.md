@@ -2,7 +2,7 @@
 
 Package `mini2sim.sysid.stick_curve`, `mini2sim.viz`; scripts `build_calibrated_model.py`,
 `export_replay.py`, `figures_calibration.py`; viewer `viewer/`; requirements
-`requirements/wp9.yaml` (LOG-REQ-020, VEH-REQ-020, ID-REQ-010, VIZ-REQ-001).
+`requirements/wp9.yaml` (LOG-REQ-020, VEH-REQ-020, ID-REQ-010, VIZ-REQ-001, VIZ-REQ-002).
 
 ## 1. Data
 
@@ -97,5 +97,25 @@ animation loop) and, for every output frame, sets the time, advances the scene b
 `1/fps` and pipes a screenshot to ffmpeg. The shots, captions and title cards are in
 `viewer/tools/storyboard.json`. With software WebGL a 1080p frame takes about 0.3 s.
 
-The camera-recording intervals in the export are the hook for a split-screen video with the
-on-board footage: the clip start in the log is known to 0.1 s.
+## 6. On-board footage next to the replay
+
+`mini2sim.viz.video_sync.locate_clip` finds which flight a camera clip belongs to, and where,
+from the image motion alone (VIZ-REQ-002). Farneback optical flow between frames 0.1 s apart
+gives a yaw cue (horizontal flow near the horizon versus the gimbal yaw rate) and a climb cue
+(vertical flow of the ground versus the climb rate from `osd.height`); each is normalised and
+cross-correlated with every lag of every log, using only windows where the log signal moves.
+
+The 40 s clip `2026-11-30-12-49-37` (almost no yaw) is placed in the 12:46 flight at 183.4 s
+(climb-cue correlation 0.83), i.e. 11:49:37 UTC, which is also the time in its file name. The
+next candidate (16:09 on 28 November, 0.79) is close: with a short single-cue clip the score
+alone is not conclusive, and the file time or a second cue should confirm it.
+
+```bash
+python -c "from mini2sim.viz.video_sync import locate_clip; print(locate_clip('CLIP.mp4', ['A.json', 'B.json'])[0])"
+node viewer/tools/render_video.js viewer/tools/storyboard_1246.json --data viewer/data/flight_1246.json --out build/video/replay_1246.mp4
+viewer/tools/compose_pip.sh build/video/replay_1246.mp4 CLIP.mp4 3 build/video/replay_1246_pip.mp4
+```
+
+The storyboard starts its first shot at the clip start converted to the export's time axis
+(raw time minus the height-matched shift, 4.5 s for this flight), after a 3 s title card,
+which is the `DELAY_S` of `compose_pip.sh`.
