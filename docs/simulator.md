@@ -1,6 +1,6 @@
-# Simulator and synthetic data (WP4)
+# Simulator and synthetic data
 
-Package `mini2sim.sim`. Requirements: SIM-REQ-030..038 (`requirements/wp4.yaml`), LOG-REQ-002/003.
+Package `mini2sim.sim`. Requirements: SIM-REQ-030..038 (`requirements/simulator.yaml`), LOG-REQ-002/003.
 
 ## 1. Architecture
 
@@ -119,7 +119,7 @@ E_el + integral(I^2 R) dt` to better than 1 % (it closes to ~1e-8 in practice), 
 end. Transitions are slew-rate limited (full stick in 0.15 s, the "well under 0.5 s" of the
 flight-test plan). Builders: `hold`, `step`, `doublet`, `three_two_one_one`, `ramp`, `cruise`,
 `climb`, `turn` (yaw step of `angle/(amp r_max)` seconds), `multi` (free multi-axis) and
-`test_plan_actions` (cards FT-01..FT-07 with the hold times of the plan and of WP2's
+`test_plan_actions` (cards FT-01..FT-07 with the hold times of the plan and of
 `tests/logs/synth_log.py`: steps 4 s, throttle/yaw steps 3 s, legs 14 s, climbs 8 s, rests 6-8 s).
 `Schedule.segments()` returns truth `Segment`s for the manoeuvres the segmentation detects.
 A callable `t -> Sticks` or a table (`Schedule.from_table`) can be used instead.

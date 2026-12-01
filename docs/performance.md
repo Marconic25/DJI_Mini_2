@@ -1,8 +1,8 @@
-# Performance analysis and Monte Carlo (WP6b)
+# Performance analysis and Monte Carlo
 
 Packages `mini2sim.perf` and `mini2sim.montecarlo`; script `scripts/run_performance.py`.
 Requirements: PERF-REQ-001 (`requirements/requirements.yaml`), PERF-REQ-002..005 and SIM-REQ-039
-(`requirements/wp6b.yaml`).
+(`requirements/performance.yaml`).
 
 **Status of the numbers.** Everything below uses the *nominal* parameter file (public specs and
 engineering estimates, see `vehicle_model.md`). They are estimates until real flights exist; the

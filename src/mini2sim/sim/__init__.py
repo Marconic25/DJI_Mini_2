@@ -1,4 +1,4 @@
-"""Simulator, input schedules, scenarios and synthetic flight logs (WP4)."""
+"""Simulator, input schedules, scenarios and synthetic flight logs."""
 
 from .battery import BatteryModel
 from .inputs import Action, Schedule, build_schedule, test_plan_actions

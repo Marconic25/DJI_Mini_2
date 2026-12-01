@@ -68,7 +68,7 @@ def test_windows_extraction():
 # ------------------------------------------------------------------------------- recovery
 @pytest.mark.req("ID-REQ-001")
 def test_first_order_on_wp2_kinematic_generator():
-    """WP2's generator has exactly first-order channels: K = mode limit, tau as in synth_log."""
+    """generator has exactly first-order channels: K = mode limit, tau as in synth_log."""
     import synth_log as sl
 
     df, _ = sl.plan_flight(seed=0, noise=False)

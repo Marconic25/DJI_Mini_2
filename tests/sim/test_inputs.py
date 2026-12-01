@@ -10,7 +10,7 @@ from mini2sim.sim import inputs as inp
 from mini2sim.vehicle import Sticks, load_params
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "logs"))
-import synth_log  # noqa: E402  (WP2 kinematic generator: reference manoeuvre list)
+import synth_log  # noqa: E402  (kinematic generator: reference manoeuvre list)
 
 
 def test_step_is_slew_limited_and_holds_amplitude():
@@ -98,7 +98,7 @@ def test_truth_segments_report_kinds_and_times():
 
 
 def test_test_plan_matches_wp2_manoeuvre_list():
-    """Same manoeuvres, order, amplitudes and modes as WP2's kinematic generator."""
+    """Same manoeuvres, order, amplitudes and modes as kinematic generator."""
     ours = [
         (a.kind, a.axis, round(a.amplitude, 6), a.mode)
         for a in inp.test_plan_actions(load_params())
