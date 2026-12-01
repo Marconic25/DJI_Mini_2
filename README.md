@@ -109,5 +109,5 @@ More detail: [equations](docs/equations.md), [vehicle model](docs/vehicle_model.
 
 I built this with Claude Code as a coding assistant. I chose the problem, flew the drone, and
 decided what to check and how. The assistant wrote much of the code under the conventions in
-[CLAUDE.md](CLAUDE.md) and [docs/CONVENTIONS.md](docs/CONVENTIONS.md), and every claim above is
-backed by a test or a script you can rerun.
+[docs/CONVENTIONS.md](docs/CONVENTIONS.md), and every claim above is backed by a test or a script
+you can rerun.
