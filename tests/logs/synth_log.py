@@ -1,6 +1,6 @@
 """Test helper: simple kinematic generator of canonical flight logs.
 
-NOT the simulator (that is WP4). A stick schedule drives first-order responses
+NOT the simulator. A stick schedule drives first-order responses
 of body-frame horizontal velocity, climb rate and yaw rate, with noise and
 quantisation resembling a 10 Hz DJI log. It is only used to test segmentation
 and pre-processing on logs that contain every manoeuvre of the flight-test plan

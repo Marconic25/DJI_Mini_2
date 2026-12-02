@@ -5,7 +5,7 @@ DJIFlightRecord_*.txt  --(dji-log, Rust, needs DJI API key for v13+)-->  data/ra
    --> mini2sim.logs.dji.load_dji_json()      canonical FlightLog (SI, rad, NED about home, sticks in [-1, 1])
    --> mini2sim.logs.preprocess.preprocess()   clean time, uniform grid, SLERP attitude, trim to airborne, [low-pass]
    --> mini2sim.logs.segment.segment_flight()  hover / step / cruise / climb / descent segments
-   --> sysid (WP5), validation (WP6)
+   --> sysid, validation
 ```
 
 Requirements covered: LOG-REQ-001 (field mapping), LOG-REQ-002 (segmentation), LOG-REQ-003 (schema),
@@ -88,7 +88,7 @@ check each U against a real log. Resolutions are those of the raw binary record 
 | `flight_mode` | `osd.flycState` | enum name, from 7 bits of the OSD record | `record/osd.rs` L45 and `FlightMode` L231-300, `From<u8>` L302-349 | `DjiMapping.mode_map` (below); `Hover`, `GPSBlake` hold the previous C/N/S value; anything else (take-off, landing, go-home, unknown numbers) -> `OTHER` | V (enum names/numbers, Sport = `GPSSport`=31 is documented "Shown as Sport in DJI app"); **U** (which variants the Mini 2 reports for Normal and Cine) |
 | `is_flying` | `osd.isOnGround`, `osd.isMotorOn` | bool | `record/osd.rs` L57 (`GroundOrSky`: raw 0,1 = Ground; 2,3 = Sky, L430-437); `frame/mod.rs` L210-211 | `not isOnGround and isMotorOn` | V |
 | `gps_sats` | `osd.gpsNum` | count, u8 | `record/osd.rs` L109; `frame/mod.rs` L201 | none | V |
-| `wind_n`, `wind_e` | -- | -- | no wind field exists in `Frame` | column omitted (optional in the schema); wind must be estimated (WP5) | V (absent) |
+| `wind_n`, `wind_e` | -- | -- | no wind field exists in `Frame` | column omitted (optional in the schema); wind must be estimated | V (absent) |
 | attrs `home_lat/lon` | `home.latitude/longitude` (first frame with `home.isHomeRecord` and non-zero position) | deg | `record/home.rs` L14-20; `frame/mod.rs` L339-340, L347 | deg -> rad; fallback `home_source='first_fix'` (first valid OSD fix, with a warning) | V |
 | attrs `home_alt` | `home.altitude` | m; `f32/10` | `record/home.rs` L21-23; `frame/mod.rs` L342-346 | median over frames, information only (the reference, MSL vs ellipsoid, is not documented; not used in the NED conversion) | V (unit); U (datum) |
 | attrs `aircraft` | `osd.droneType` | enum | `record/osd.rs` L141-227 (`Mini2` = 63, L218) | `"DJI Mini 2"` if `Mini2`, else the variant string / `details.aircraftName` | V |
@@ -179,5 +179,5 @@ must respect the hold times of the cards.
 
 `tests/logs/` with the synthetic fixture `tests/fixtures/dji_frames_synthetic.json` (hand-written to the structure
 above, **not** produced by dji-log-parser; values chosen for hand-computed expectations) and a kinematic stick
--> response generator (`tests/logs/synth_log.py`, to be replaced by the WP4 simulator-based generator) that produces a log
+-> response generator (`tests/logs/synth_log.py`, the simulator-based generator is in `sim/synthetic.py`) that produces a log
 containing every manoeuvre of the flight-test plan.

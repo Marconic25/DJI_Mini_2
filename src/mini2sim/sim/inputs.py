@@ -19,7 +19,7 @@ manoeuvres the segmentation knows (so tests can check detection against truth).
 Flight-test plan
 ----------------
 :func:`test_plan_actions` lays out the manoeuvre cards of ``docs/flight_test_plan.md``
-with the hold times of the plan and of WP2's kinematic generator
+with the hold times of the plan and of kinematic generator
 (``tests/logs/synth_log.py``): steps 4 s (throttle and yaw 3 s), legs 14 s, climbs and
 descents 8 s, rests 6 s (8 s around the turn-arounds, shorter than the 10 s hover
 minimum so they are not reported as hovers).  Turn-around yaw steps last
@@ -41,7 +41,7 @@ AXES: tuple[str, ...] = ("rc_pitch", "rc_roll", "rc_throttle", "rc_yaw")
 _AXIS_INDEX = {a: i for i, a in enumerate(AXES)}
 DEFAULT_RISE_TIME = 0.15
 """Time for a full-stick (0 -> 1) move [s]; slew rate = 1 / rise time."""
-#: kinds that WP2's segmentation can detect (the others are labelled but not truth)
+#: kinds that segmentation can detect (the others are labelled but not truth)
 SEGMENT_KINDS = frozenset({"hover", "step", "cruise", "climb", "descent"})
 
 
@@ -280,7 +280,7 @@ def test_plan_actions(
 ) -> list[Action]:
     """The manoeuvre cards FT-01..FT-07 of ``docs/flight_test_plan.md`` as actions.
 
-    Order and timings are those of WP2's ``plan_schedule``: FT-01 hover; FT-02/03
+    Order and timings are those of ``plan_schedule``: FT-01 hover; FT-02/03
     pitch and roll steps (0.25/0.5/1.0, both signs, 4 s) and FT-04/05 throttle and yaw
     steps (3 s) in each mode of ``modes``; FT-06 out-and-back legs (14 s) at several
     amplitudes; FT-07 climbs/descents (8 s); final hover.

@@ -1,133 +1,113 @@
-# DJI Mini 2: a 6-DoF simulator identified from real flight logs
+# DJI Mini 2 flight simulator
 
-A six-degree-of-freedom flight simulator of a DJI Mini 2 quadcopter whose parameters are
-**identified from the aircraft's own flight logs**, and whose credibility is established the way
-aerospace simulations are: **requirements, verification against NASA check-cases, identification
-on synthetic truth first, validation against real flights, and a traceability matrix generated
-in CI.**
+I wanted to know how well a physics-based simulator can reproduce a small consumer drone if
+all you have is its own flight logs. This repository is my attempt: a six-degree-of-freedom
+simulator of a DJI Mini 2, with its parameters fitted from about 41 minutes of real flights.
 
-![Replay of a real flight in Sport mode: the logged aircraft (dark) and the simulator flown with the same pilot sticks (cyan)](docs/img/replay.gif)
+![The logged flight (dark) next to the simulator driven by the same stick inputs (cyan)](docs/img/replay.gif)
 
-*3D replay viewer: the aircraft as logged (dark model, orange trail) and the identified model
-(cyan) driven only by the pilot's recorded sticks and flight modes. Every 20 s the model is
-re-initialised from the log; in between it predicts on its own. The white line is the position
-error. Open `viewer/index.html` (see [Replay viewer](#replay-viewer-and-video)) or render the
-video with `node viewer/tools/render_video.js`.*
+The dark drone is what the log says happened. The cyan one is the simulator, given only the
+pilot's recorded stick inputs and flight modes. Every 20 seconds the model is reset to the
+logged state, and in between it has to predict on its own.
 
-## What is in the box
+## What it does
 
-| Area | What is implemented | Where |
-|---|---|---|
-| Rigid-body dynamics | Quaternion 6-DoF EOM (flat-Earth NED; WGS-84 rotating Earth with J2 for verification), fixed-step RK4 with renormalisation, invariant and convergence tests | `core/`, `verification/nesc/` |
-| Environment | ISA / US-1976 atmosphere, power-law shear, Dryden turbulence (MIL-HDBK-1797) | `env/` |
-| Propulsion & aero | Rotor thrust/torque with motor lag and saturation, single rotor-power model (Glauert inflow, climb work, profile-power growth with advance ratio, vortex-ring blend), quadratic body drag + rotor H-force, battery (OCV, internal resistance, coulomb counting) | `vehicle/` |
-| Flight control | Equivalent DJI autopilot per mode (Cine / Normal / Sport): stick shaping, velocity, attitude and rate loops, limits, position hold | `vehicle/autopilot.py` |
-| Flight-log pipeline | `dji-log-parser` (Rust) JSON → canonical log, geodetic → NED, resampling, automatic manoeuvre segmentation | `logs/` |
-| System identification | Hover power, drag and wind from opposite-heading legs, closed-loop step responses (model selection by BIC, bootstrap), battery, rotor power curve, stick shaping | `sysid/` |
-| Validation | Replay of recorded sticks, windowed error-growth analysis, report generator | `validation/` |
-| Performance | Trim solver, power/endurance/range, wind and climb limits, Monte Carlo over the identified covariance | `perf/`, `montecarlo/` |
-| V&V tooling | Requirements in YAML, `@pytest.mark.req` plugin, traceability matrix built in CI | `vv/`, `requirements/` |
-| Visualisation | Replay export, three.js 3D viewer, deterministic MP4 renderer | `viz/`, `viewer/` |
+- Integrates the rigid-body equations with quaternions and RK4, on a flat Earth for the drone
+  and on a rotating WGS-84 Earth for verification.
+- Models rotor thrust and power, body drag, battery and a simple version of the DJI autopilot in
+  its three modes (Cine, Normal, Sport).
+- Reads DJI flight logs (decoded with `dji-log-parser`), cuts them into manoeuvres and fits the
+  model parameters, with uncertainty.
+- Replays a real flight in the simulator and measures the error.
+- Estimates power, endurance and range, and runs Monte Carlo over the fitted parameters.
 
-## Results on the real aircraft
+## Results
 
-Four flights (28 and 30 November 2026, about 41 minutes in total) were flown following the
-[flight-test plan](docs/flight_test_plan.md) and decoded with `dji-log-parser`.
+Four flights on 28 and 30 November 2026, flown to a [test plan](docs/flight_test_plan.md).
 
-| Identified quantity | Value |
+| Fitted quantity | Value |
 |---|---|
-| Hover electrical power | 33.8 ± 0.2 W (136 W/kg) |
-| Drag area, body x | 0.0051 ± 0.0023 m² |
-| Full-stick speed C / N / S | 6.0 / 7.5 / 14.9 m/s |
-| Full-stick yaw rate C / N / S | 24 / 48 / 105 deg/s |
-| Stick shaping (expo, see below) | yaw 0.51, throttle 0.34, pitch/roll 0.15 |
+| Hover electrical power | 33.8 ± 0.2 W |
+| Full-stick speed, Cine / Normal / Sport | 6.0 / 7.5 / 14.9 m/s |
+| Full-stick yaw rate, Cine / Normal / Sport | 24 / 48 / 105 deg/s |
 | Usable battery capacity | 1.87 Ah |
 
-**The DJI flight controller shapes the sticks.** Half yaw stick gives about a quarter of the
-full yaw rate, not half. A step-response fit at one amplitude cannot see this, and an open-loop
-replay then drifts in heading at every partial-stick turn. `sysid.stick_curve` fits
-`K_mode · ((1 - e) s + e s³)` to quasi-steady flight:
-
-![Identified stick curves](docs/img/stick_curves.png)
-
-With the identified curves, the horizontal error 20 s after each re-initialisation on the
-30 November flight drops from 90 m to 32 m at the 95th percentile; the median is 7 m. An
-open-loop drift study then found a braking law twice as fast as the acceleration, a speed limit
-that drag was eating into, and ground-frame speed limits; with those the open-loop replay (no
-re-initialisation over 14 minutes) stays within 167 m instead of 314 m, and the 20 s-window p95
-drops to 10.6 m ([details](docs/calibration.md#7-open-loop-drift-study)). The same flight also revealed that the Mini 2 reports Cine mode as the flight state
-`Tripod`, which the adapter now maps.
-
-![Replay error growth before and after the stick-curve identification](docs/img/replay_before_after.png)
-
-**Compared with published work.** Binned by prediction horizon, the horizontal error is
-0.04 m (mean) at 0.5 s, 0.9 m at 5 s and 4.2 m at 20 s. For comparison, a nano-drone
-identification benchmark reports 0.13 m at 0.5 s for its physics model, indoors with motion
-capture. Every clean stick step of the logs is also replayed alone and checked against
-FAA-style tolerance bands (±10 % or an absolute value). Pitch and throttle steps pass. Lateral
-speed in Normal mode and yaw at partial stick do not, and these are the next model changes
-([details](docs/calibration.md#8-fidelity-metrics-in-the-form-of-the-literature)).
+Replay error grows with the prediction horizon: about 0.04 m at 0.5 s, 0.9 m at 5 s and 4.2 m
+at 20 s (means). For scale, a published nano-drone benchmark reports 0.13 m at 0.5 s indoors
+with motion capture. I replayed every clean stick step separately and checked it against
+FAA-style tolerance bands. Pitch and throttle steps pass. Lateral speed in Normal mode and yaw
+at partial stick do not, and those are the next things to fix.
 
 ![Stick steps against tolerance bands](docs/img/fidelity_steps.png)
 
-**Honest scope.** The 30 November flight was also used for identification, so these numbers show
-how well the identified model reproduces the data it came from, not a held-out validation. A
-dedicated validation flight is planned (see [validation](docs/validation.md)); the full held-out
-methodology is already demonstrated on synthetic truth. The model has a constant wind estimate
-and no knowledge of gusts, and inner attitude dynamics are not observable at the 10 Hz log rate.
+Two findings that mattered:
 
-## Verification
+- The DJI controller does not map stick to rate linearly. Half yaw stick gives about a quarter
+  of the full yaw rate. Fitting `K · ((1 - e) s + e s³)` to steady flight fixed the heading drift
+  and cut the 95th-percentile error 20 s after a reset from 90 m to 32 m.
 
-* **NASA NESC 6-DoF check-cases** (NASA/TM-2015-218675) atmospheric cases 1-3 run on the
-  rotating-Earth EOM and are compared against the published participant data: altitude within
-  5e-6 ft, attitude within the spread of the participating simulations.
-  [Details](src/mini2sim/verification/nesc/README.md).
-* **Numerical checks**: RK4 4th-order convergence, quaternion-norm drift < 1e-9 over 60 s,
-  energy and inertial angular momentum conserved to 1e-8 for a torque-free body.
-* **Identification on synthetic truth**: every estimator must recover known parameters from
-  simulated logs with DJI-like noise, quantisation and 10 Hz sampling before it is used on real
-  data.
-* **Traceability**: every requirement in `requirements/*.yaml` is linked to the tests that verify
-  it; CI regenerates the matrix on every push (`python -m mini2sim.vv.traceability`).
+  ![Fitted stick curves](docs/img/stick_curves.png)
 
-## Quick start
+- In the logs the Mini 2 reports Cine mode as `Tripod`. It took a replay that looked wrong to
+  find this out.
+
+A later drift study (a faster braking law, speed limits that account for drag) keeps the
+open-loop replay within 167 m over 14 minutes, down from 314 m. Details are in
+[calibration](docs/calibration.md).
+
+## Limits
+
+The 30 November flight was used both to fit and to check the model, so these numbers show how
+well it reproduces its own training data. They are not a held-out validation. I plan to fly a
+separate validation flight and run the same report on it. The model assumes a constant wind
+and knows nothing about gusts, and the 10 Hz log rate hides the fast attitude dynamics.
+
+## How I checked it
+
+- **NASA check-cases.** Atmospheric cases 1 to 3 of the NESC 6-DoF check-cases
+  (NASA/TM-2015-218675) run on the rotating-Earth equations and agree with the published
+  participant data: altitude within 5e-6 ft, attitude within the spread of the participants.
+  See [the write-up](src/mini2sim/verification/nesc/README.md).
+- **Numerical checks.** RK4 converges at fourth order, the quaternion norm drifts by less than
+  1e-9 over 60 s, and a torque-free body conserves energy and angular momentum to 1e-8.
+- **Fit on known answers first.** Every estimator has to recover known parameters from simulated
+  logs with DJI-like noise before I use it on real data.
+- **Requirements.** Each requirement in `requirements/*.yaml` is linked to the tests that verify
+  it, and CI rebuilds the traceability matrix on every push.
+
+## Running it
 
 ```bash
 pip install -e ".[dev]"
-pytest -m "not slow"                       # unit, verification and synthetic-truth tests
-python -m mini2sim.vv.traceability         # requirements traceability matrix
+pytest -m "not slow"
+python -m mini2sim.vv.traceability
 
-# identification and validation on real logs (dji-log-parser JSON)
-python scripts/run_identification.py LOG.json [...] --out build/identified.yaml
-python scripts/build_calibrated_model.py build/identified.yaml LOG.json [...] --out build/calibrated.yaml
+python scripts/run_identification.py LOG.json --out build/identified.yaml
+python scripts/build_calibrated_model.py build/identified.yaml LOG.json --out build/calibrated.yaml
 python scripts/run_validation.py build/calibrated.yaml HELD_OUT.json --out build/validation
+python scripts/fidelity_report.py build/calibrated.yaml FLIGHT.json
 ```
 
-## Replay viewer and video
+The 3D viewer is in `viewer/`. Export a replay with `scripts/export_replay.py`, serve the folder
+with `python -m http.server -d viewer 8000`, and render a video with
+`node viewer/tools/render_video.js`. Geodetic coordinates are not exported unless you pass
+`--geo`.
 
-```bash
-python scripts/export_replay.py build/calibrated.yaml FLIGHT.json --out viewer/data/flight.json
-python -m http.server -d viewer 8000        # open http://localhost:8000
-node viewer/tools/render_video.js viewer/tools/storyboard.json --out build/video/replay.mp4
-```
+## Code layout
 
-The viewer shows the logged aircraft and the simulator side by side with chase, orbit, top,
-ground and map cameras, the pilot's sticks, mode, battery, the error since the last
-re-initialisation and a timeline of height and error; switch between the windowed and the
-open-loop replay. The renderer steps the same page frame by frame in headless Chromium and
-encodes the result with ffmpeg, so the video is reproducible from the data. Geodetic
-coordinates are not exported unless `--geo` is given.
+`core/` dynamics, `env/` atmosphere and turbulence, `vehicle/` rotors, drag, battery and
+autopilot, `sim/` simulator and synthetic logs, `logs/` log pipeline, `sysid/` identification,
+`validation/` replay and metrics, `perf/` and `montecarlo/` performance, `vv/` requirements
+tooling, `viz/` and `viewer/` replay and 3D viewer.
 
-## Documentation
+More detail: [equations](docs/equations.md), [vehicle model](docs/vehicle_model.md),
+[simulator](docs/simulator.md), [log pipeline](docs/data_pipeline.md),
+[system identification](docs/sysid.md), [calibration on real flights](docs/calibration.md),
+[validation](docs/validation.md), [performance](docs/performance.md).
 
-[Plan and work packages](docs/PLAN.md) ·
-[Conventions](docs/CONVENTIONS.md) ·
-[Equations](docs/equations.md) ·
-[Vehicle model](docs/vehicle_model.md) ·
-[Simulator](docs/simulator.md) ·
-[Flight-log pipeline](docs/data_pipeline.md) ·
-[Flight-test plan](docs/flight_test_plan.md) ·
-[System identification](docs/sysid.md) ·
-[Real-flight calibration](docs/calibration.md) ·
-[Validation](docs/validation.md) ·
-[Performance](docs/performance.md)
+## About the development
+
+I built this with Claude Code as a coding assistant. I chose the problem, flew the drone, and
+decided what to check and how. The assistant wrote much of the code under the conventions in
+[docs/CONVENTIONS.md](docs/CONVENTIONS.md), and every claim above is backed by a test or a script
+you can rerun.

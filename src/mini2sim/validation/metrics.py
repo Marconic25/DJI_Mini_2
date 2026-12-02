@@ -3,7 +3,7 @@
 All errors are ``simulation - log``.  Reporting units: metres, m/s, degrees (attitude),
 percentage points (state of charge) and volts.
 
-Definitions used by the requirements (``requirements/wp6a.yaml``)
+Definitions used by the requirements (``requirements/validation.yaml``)
 -----------------------------------------------------------------
 ``pos_h`` = ``sqrt(dN^2 + dE^2)`` is the horizontal position error.
 

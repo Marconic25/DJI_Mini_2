@@ -3,7 +3,7 @@
  * Deterministic MP4 render of the 3D replay viewer.
  *
  *   node viewer/tools/render_video.js [storyboard.json] [--out build/video/replay.mp4]
- *        [--width 1920 --height 1080 --fps 30] [--data data/flight.json] [--preview]
+ *        [--width 1920 --height 1080 --fps 30] [--data data/flight.json] [--scale 7] [--zoom 1] [--preview]
  *
  * Serves viewer/ on a local port, opens it headless with ?render=1 (no animation loop), then for
  * every output frame sets the replay time, advances the scene by exactly 1/fps and pipes a
@@ -29,6 +29,7 @@ const storyPath = args.find(a => a.endsWith(".json") && !args[args.indexOf(a) - 
 const OUT = path.resolve(opt("--out", "build/video/replay.mp4"));
 const W = Number(opt("--width", 1920)), H = Number(opt("--height", 1080)), FPS = Number(opt("--fps", 30));
 const DATA = opt("--data", "data/flight.json");
+const SCALE = opt("--scale", 7), ZOOM = opt("--zoom", 1);
 const PREVIEW = args.includes("--preview"); // 1 frame per shot as PNG, no video
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css" };
@@ -53,7 +54,7 @@ function serve() {
   const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   page.on("pageerror", e => console.error("page error:", e.message));
-  await page.goto(`http://127.0.0.1:${port}/index.html?render=1&data=${encodeURIComponent(DATA)}`);
+  await page.goto(`http://127.0.0.1:${port}/index.html?render=1&scale=${SCALE}&zoom=${ZOOM}&data=${encodeURIComponent(DATA)}`);
   await page.waitForFunction(() => window.replayViewer && window.replayViewer.ready, null, { timeout: 120000 });
 
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
@@ -73,6 +74,7 @@ function serve() {
       v.caption(s.caption || "");
       v.card(...(s.card || [""]));
       v.hidePanels(!!s.card);
+      if (s.hero) v.hero(true, s.az);
     }, shot);
     const frames = shot.hold ? Math.round(shot.hold * FPS) : Math.round((shot.to - shot.from) / shot.speed * FPS);
     // settle the camera on the first frame of a shot

@@ -1,7 +1,7 @@
 # Flight-test plan: DJI Mini 2 identification campaign
 
-Purpose: record the flights from which WP5 identifies the closed-loop dynamics, drag, hover power and battery model of the
-DJI Mini 2, plus independent flights for validation (WP6). Every card names the parameter it feeds, so no flight time is
+Purpose: record the flights from which `sysid/` identifies the closed-loop dynamics, drag, hover power and battery model of the
+DJI Mini 2, plus independent flights for validation. Every card names the parameter it feeds, so no flight time is
 spent on data nobody uses. The cards are also the manoeuvre library of the segmentation (`mini2sim.logs.segment`): the
 hold times below are chosen so that stick steps (short holds) and constant-speed legs / climbs (long holds) are told
 apart automatically. **Respect the hold times.**
@@ -65,7 +65,7 @@ Operational safety:
 
 Notation: stick amplitude is a fraction of full deflection, signed per `docs/CONVENTIONS.md` (rc_pitch + = forward,
 rc_roll + = right, rc_throttle + = climb, rc_yaw + = yaw right). Altitudes are metres above ground (AGL, above the
-take-off point). "Identifies" refers to the WP5 system-identification targets.
+take-off point). "Identifies" refers to the system-identification targets.
 
 ### FT-00 Pre-flight (ground)
 

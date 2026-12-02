@@ -1,4 +1,4 @@
-# Vehicle model (WP3)
+# Vehicle model
 
 Package `mini2sim.vehicle`. Frames, signs and rotor numbering follow
 [`CONVENTIONS.md`](CONVENTIONS.md): NED world, FRD body, scalar-first quaternion
@@ -87,7 +87,7 @@ Status: **S** = DJI public spec (unverified until checked), **D** = derived,
 | velocity loop (h / v) | wn 1.6 / 3.0 rad/s, zeta 0.95 | A, ID | closed-loop step responses |
 | attitude / rate loops | 5 rad/s; wn 18 (yaw 8), zeta 1 | A | well below motor lag 1/tau = 33 rad/s |
 
-What is identified later (WP5): kT (hover), CdA and k_d (cruise legs, tilt vs airspeed),
+What is identified later (`sysid/`): kT (hover), CdA and k_d (cruise legs, tilt vs airspeed),
 tau_m/loop bandwidths and mode accel limits (stick-step responses), drive efficiency and
 avionics power (power logs), kappa and k_mu (power versus airspeed). Fixed: geometry, spin pattern, spec limits, battery energy.
 

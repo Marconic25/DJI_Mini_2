@@ -1,4 +1,4 @@
-"""Single rotor power model shared by simulator and performance analysis (WP8)."""
+"""Single rotor power model shared by simulator and performance analysis."""
 
 from __future__ import annotations
 

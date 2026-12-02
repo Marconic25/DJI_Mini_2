@@ -1,8 +1,8 @@
-# Calibration on real flights and the 3D replay (WP9)
+# Calibration on real flights and the 3D replay
 
 Package `mini2sim.sysid.stick_curve`, `mini2sim.viz`; scripts `build_calibrated_model.py`,
 `export_replay.py`, `figures_calibration.py`; viewer `viewer/`; requirements
-`requirements/wp9.yaml` (LOG-REQ-020, VEH-REQ-020, VEH-REQ-021, ID-REQ-010, VIZ-REQ-001, VIZ-REQ-002, VAL-REQ-010).
+`requirements/real-flights.yaml` (LOG-REQ-020, VEH-REQ-020, VEH-REQ-021, ID-REQ-010, VIZ-REQ-001, VIZ-REQ-002, VAL-REQ-010).
 
 ## 1. Data
 
@@ -13,7 +13,7 @@ Package `mini2sim.sysid.stick_curve`, `mini2sim.viz`; scripts `build_calibrated_
 | 2026-11-30 12:31 | 866 s | N/S/C cruise legs at 30 m, turns, camera recording |
 | 2026-11-30 12:46 | 282 s | climbs and descents |
 
-The logs are not in the repository (CLAUDE.md); they are decoded with `dji-log-parser` and read
+The logs are not in the repository; they are decoded with `dji-log-parser` and read
 as JSON.
 
 ## 2. Two findings from the first replays
