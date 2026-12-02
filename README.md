@@ -40,19 +40,7 @@ at partial stick do not, and those are the next things to fix.
 
 ![Stick steps against tolerance bands](docs/img/fidelity_steps.png)
 
-Two findings that mattered:
-
-- The DJI controller does not map stick to rate linearly. Half yaw stick gives about a quarter
-  of the full yaw rate. Fitting `K · ((1 - e) s + e s³)` to steady flight fixed the heading drift
-  and cut the 95th-percentile error 20 s after a reset from 90 m to 32 m.
-
-  ![Fitted stick curves](docs/img/stick_curves.png)
-
-- In the logs the Mini 2 reports Cine mode as `Tripod`. It took a replay that looked wrong to
-  find this out.
-
-A later drift study (a faster braking law, speed limits that account for drag) keeps the
-open-loop replay within 167 m over 14 minutes, down from 314 m. Details are in
+The stick-curve fit, the `Tripod` finding and the open-loop drift study are in
 [calibration](docs/calibration.md).
 
 ## Limits
@@ -104,10 +92,3 @@ More detail: [equations](docs/equations.md), [vehicle model](docs/vehicle_model.
 [simulator](docs/simulator.md), [log pipeline](docs/data_pipeline.md),
 [system identification](docs/sysid.md), [calibration on real flights](docs/calibration.md),
 [validation](docs/validation.md), [performance](docs/performance.md).
-
-## About the development
-
-I built this with Claude Code as a coding assistant. I chose the problem, flew the drone, and
-decided what to check and how. The assistant wrote much of the code under the conventions in
-[docs/CONVENTIONS.md](docs/CONVENTIONS.md), and every claim above is backed by a test or a script
-you can rerun.
