@@ -113,6 +113,16 @@ button[aria-pressed="true"] { background: rgba(63,210,227,0.22); border-color: r
   left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 172px);
   padding: 10px 16px; max-width: min(720px, calc(100% - 32px)); font-size: 17px; text-align: center; text-wrap: balance;
 }
+/* readable overlay for short clips and GIFs: two labels, two large numbers */
+#hero { position: absolute; inset: 0; pointer-events: none; font-family: var(--font-ui); }
+#hero-legend { position: absolute; top: 22px; left: 24px; display: flex; gap: 28px; padding: 12px 18px; border-radius: 12px;
+  background: rgba(14, 20, 26, 0.72); font-size: 28px; font-weight: 600; }
+#hero-legend .sw { display: inline-block; width: 18px; height: 18px; border-radius: 50%; margin-right: 10px; vertical-align: -1px; }
+#hero-nums { position: absolute; bottom: 24px; left: 24px; display: flex; gap: 20px; }
+#hero-nums > div { padding: 12px 22px 10px; border-radius: 12px; background: rgba(14, 20, 26, 0.72); min-width: 230px; }
+#hero-nums .hl { display: block; font-size: 22px; color: var(--ink-dim); }
+#hero-nums .hn { font-size: 76px; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; }
+#hero-nums .hu { font-size: 30px; color: var(--ink-dim); margin-left: 6px; }
 #loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-dim); font-size: 14px; }
 
 @media (max-width: 720px) {
@@ -169,6 +179,16 @@ button[aria-pressed="true"] { background: rgba(63,210,227,0.22); border-color: r
   </div>
   <canvas id="chart" tabindex="0" aria-label="Timeline: height and position error; click to seek"></canvas>
 </section>
+<div id="hero" hidden>
+  <div id="hero-legend">
+    <span><i class="sw" style="background:var(--real)"></i>Real flight</span>
+    <span><i class="sw" style="background:var(--sim)"></i>Simulation</span>
+  </div>
+  <div id="hero-nums">
+    <div><span class="hl">Speed</span><span class="hn" id="hn-v">–</span><span class="hu">m/s</span></div>
+    <div><span class="hl">Position error</span><span class="hn" id="hn-e">–</span><span class="hu">m</span></div>
+  </div>
+</div>
 <div class="panel" id="caption" hidden></div>
 <div id="card" hidden><div><h2 id="card-title"></h2><p id="card-text"></p></div></div>
 
@@ -181,6 +201,8 @@ const qs = new URLSearchParams(location.search);
 const RENDER = qs.get("render") === "1";
 const DATA_URL = qs.get("data") || "data/flight.json";
 const MODEL_SCALE = Number(qs.get("scale") || 7);
+const HERO_ZOOM = Number(qs.get("zoom") || 1);
+let HERO = false, heroAz = 35;
 const MODES = ["C", "N", "S"];
 const MODE_COLORS = ["--mode-c", "--mode-n", "--mode-s"].map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -385,6 +407,12 @@ function hud(i) {
   pl($("st-r"), r.rc_roll[i] || 0, r.rc_pitch[i] || 0);
 }
 
+function heroHud(i) {
+  const v = speedOf(R(), i), e = S().err_h[i];
+  $("hn-v").textContent = v === null ? "–" : fmt(v, 0);
+  $("hn-e").textContent = e === null ? "–" : fmt(e, 1);
+}
+
 // ---------------------------------------------------------------- timeline chart
 const chart = $("chart"), cx = chart.getContext("2d");
 let chartBase = null;
@@ -469,6 +497,11 @@ function updateCamera(rp, sp, dtw) {
     const back = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)); // body +z is backwards
     want = target.clone().addScaledVector(back, 14 * MODEL_SCALE / 7).add(new THREE.Vector3(0, 5 * MODEL_SCALE / 7, 0));
     if (sp) look.lerp(sp.p, 0.12);
+  } else if (camMode === "hero") { // fixed bearing, keeps both aircraft in frame and large
+    const mid = sp ? rp.p.clone().lerp(sp.p, 0.5) : target.clone();
+    const sep = sp ? rp.p.distanceTo(sp.p) : 0;
+    const d = Math.max(9, 6 + sep * 1.5) * MODEL_SCALE / 7 * HERO_ZOOM, a = THREE.MathUtils.degToRad(heroAz);
+    want = mid.clone().add(new THREE.Vector3(Math.sin(a) * d * 0.85, d * 0.42, Math.cos(a) * d * 0.85)); look = mid;
   } else if (camMode === "map") { // fixed high view over the whole flight area
     want = new THREE.Vector3(60, 330, 330); look = new THREE.Vector3(-40, 0, 40);
   } else if (camMode === "top") {
@@ -477,7 +510,7 @@ function updateCamera(rp, sp, dtw) {
     want = new THREE.Vector3(-14, 1.7, 22);
   }
   scene.fog.near = camMode === "map" ? 900 : 350; scene.fog.far = camMode === "map" ? 2600 : 1600;
-  const k = camInit ? 1 - Math.exp(-dtw * (camMode === "chase" ? 2.5 : 6)) : 1;
+  const k = camInit ? 1 - Math.exp(-dtw * (camMode === "chase" || camMode === "hero" ? 2.5 : 6)) : 1;
   camPos.lerp(want, k); camLook.lerp(look, camInit ? 1 - Math.exp(-dtw * 6) : 1); camInit = true;
   camera.position.copy(camPos); camera.lookAt(camLook);
   if (camMode === "ground") camera.fov = THREE.MathUtils.clamp(2400 / Math.max(camPos.distanceTo(target), 30), 8, 50), camera.updateProjectionMatrix();
@@ -498,7 +531,8 @@ function frame(dtw) {
   propPhase += dtw * (fly ? 31 : 0);
   [real, sim].forEach(d => d.userData.props.forEach(p => { p.rotation.y = propPhase * p.userData.dir; }));
   // trails
-  realTrail.geometry.setDrawRange(0, i + 1);
+  const tr0 = HERO ? Math.max(0, i - 60) : 0; // short tail in the clip mode
+  realTrail.geometry.setDrawRange(tr0, i + 1 - tr0);
   const s = S(), k = windowAt(i);
   if (k >= 0) {
     const i0 = Math.round(s.window_starts[k] / dt); let n = 0;
@@ -518,7 +552,7 @@ function frame(dtw) {
   // sun follows the aircraft so the shadow is always in frame
   if (rp) { sun.position.copy(rp.p).add(new THREE.Vector3(-60, 120, 40)); sun.target.position.copy(rp.p); }
   updateCamera(rp, sp, dtw);
-  hud(i); drawChart(i);
+  hud(i); drawChart(i); if (HERO) heroHud(i);
   renderer.render(scene, camera);
 }
 function resize() {
@@ -558,6 +592,15 @@ window.replayViewer = {
   get duration() { return (N - 1) * dt; },
   card(title, text) { $("card").hidden = !title; $("card-title").textContent = title || ""; $("card-text").textContent = text || ""; },
   caption(text) { $("caption").hidden = !text; $("caption").textContent = text || ""; },
+  hero(on, az) {
+    HERO = !!on; if (az !== undefined) heroAz = az;
+    if (HERO && ground.material.map) { // flat ground and a 10 m grid: calmer image, smaller GIF
+      ground.material.map = null; ground.material.color.set("#3c4d36"); ground.material.needsUpdate = true;
+      const grid = new THREE.GridHelper(2000, 200, 0xffffff, 0xffffff); grid.position.y = 0.03;
+      grid.material.transparent = true; grid.material.opacity = 0.35; scene.add(grid);
+    }
+    $("hero").hidden = !HERO; if (HERO) { ["head", "tele", "sticks", "bar"].forEach(id => { $(id).hidden = true; }); setCam("hero"); }
+  },
   hidePanels(h) { ["head", "tele", "sticks", "bar"].forEach(id => { $(id).hidden = !!h; }); },
 };
 

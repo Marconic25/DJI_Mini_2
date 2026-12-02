@@ -1,7 +1,7 @@
-# End-to-end identification and replay validation (WP6a)
+# End-to-end identification and replay validation
 
 Package `mini2sim.validation`; scripts `scripts/run_identification.py`, `scripts/run_validation.py`;
-requirements `ID-REQ-006`, `VAL-REQ-003..005` (`requirements/wp6a.yaml`) and the synthetic exercise of
+requirements `ID-REQ-006`, `VAL-REQ-003..005` (`requirements/validation.yaml`) and the synthetic exercise of
 `ID-REQ-001`, `VAL-REQ-001`, `VAL-REQ-002`.
 
 This is the headline experiment of the project: parameters identified from flight logs are put back

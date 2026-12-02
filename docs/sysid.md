@@ -1,10 +1,10 @@
-# System identification (WP5)
+# System identification
 
 Package: `mini2sim.sysid`. Input: canonical flight logs (`mini2sim.logs`, 10 Hz, SI, NED) and the
 manoeuvre segments of `mini2sim.logs.segment`. Output: parameters **with uncertainties** and a
 provenance record. Everything is developed and tested on synthetic logs with known truth
 (`tests/sysid/_gen.py`, `tests/logs/synth_log.py`); the full-simulator truth-recovery test is added
-after the simulator (WP4) is merged.
+with the full simulator (`docs/validation.md`, section 3).
 
 ```python
 from mini2sim.sysid import identify, to_vehicle_params, save_result, IdentificationConfig
@@ -260,7 +260,7 @@ all candidate models with BIC/AIC; `hover`, `battery`), the `config`, and `prove
 names/durations, every detected segment, every segment used by each estimator, mass, seed, software
 versions and the UTC creation time.
 
-## 7. Changes made by the end-to-end work (WP6a)
+## 7. Changes made by the end-to-end work
 
 Running the estimators on logs of the full 6-DoF simulator (`docs/validation.md`) revealed four
 model-structure effects that the hand-made generators of `tests/sysid/_gen.py` do not have. All are
@@ -275,6 +275,6 @@ opt-in or additive; the defaults reproduce the previous behaviour.
 
 ## 8. Open items
 
-* ~~End-to-end truth recovery on logs from the full 6-DoF simulator~~ -- done in WP6a, see `docs/validation.md` section 3.
+* ~~End-to-end truth recovery on logs from the full 6-DoF simulator~~ -- done, see `docs/validation.md` section 3.
 * First real logs: check the sign/units of `batt_current`, the stick-to-output latency (`delay='auto'`),
   and whether the DJI fuel gauge is charge- or energy-based.
