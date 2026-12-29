@@ -6,11 +6,14 @@ simulator of a DJI Mini 2, with its parameters fitted from 11 real flights (96 m
 aircraft can its own logs reveal? This is close to the hardest case, a closed-loop drone with no
 motor commands and a 10 Hz log.
 
-![The logged flight (dark) next to the simulator driven by the same stick inputs (cyan)](docs/img/replay.gif)
+![The logged flight (black) next to the simulator driven by the same stick inputs (blue)](docs/img/replay.webp)
 
-The dark drone is what the log says happened. The cyan one is the simulator, given only the
-pilot's recorded stick inputs and flight modes. Every 20 seconds the model is reset to the
-logged state, and in between it has to predict on its own.
+The black drone is what the log says happened. The blue one is the simulator: it starts from the
+logged state, then gets only the recorded sticks, flight mode, camera angle, battery charge and one
+wind estimated beforehand. Every 20 seconds it restarts from the log. This is one minute of Normal
+free flying of 23 December that was not used in the fit (other parts of the same flight were). It
+was chosen because it is lively: the three windows peak at 4.4, 2.9 and 5.0 m. Sport mode does much
+worse, see [below](#how-well-the-model-predicts).
 
 ## What it does
 
