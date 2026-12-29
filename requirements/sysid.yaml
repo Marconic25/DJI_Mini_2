@@ -25,3 +25,10 @@ requirements:
     method: test
     category: sysid
     status: baseline
+  - id: ID-REQ-011
+    title: Translational derivatives by instrumental variables
+    text: From one identification flight (steps and an out-and-back speed sweep with the recommended doublets) logged at 10 Hz with DJI-like noise in turbulence, the closed-loop estimator shall return the translational derivative X_u (and Y_v) per trim-speed bin with an uncertainty that contains the truth of the simulator (>= 75 % of the bins within 2 sigma, rms normalised error <= 1.6), shall estimate the tilt gain X_theta within 3 sigma and 2.5 % of -g as a built-in consistency check, shall report the OLS estimate and the first-stage F statistic of the stick instruments, and shall flag bins with weak instruments.
+    method: test
+    category: sysid
+    status: baseline
+    rationale: The aircraft flies in closed loop, so attitude is correlated with gust disturbances and least squares is biased; the pilot stick is exogenous (docs/translational_derivatives.md).

@@ -42,3 +42,57 @@ requirements:
     method: test
     category: tooling
     status: baseline
+  - id: VAL-REQ-011
+    title: Replay windows that start in a turn
+    text: The windowed replay shall start with the yaw loop in the state of the logged turn, so that with the true model a window starting in the middle of a yaw step, at full and at partial stick, stays within 3 deg of the logged heading with the lagged yaw command (yaw_cmd_tau) and within 10 deg with the legacy law, whose heading reference is not observable in the log.
+    method: test
+    category: tooling
+    status: baseline
+  - id: VEH-REQ-022
+    title: Per-mode stick curve and lagged yaw command
+    text: The equivalent autopilot shall offer, opt-in with legacy defaults, (a) a tabulated horizontal stick-to-speed curve per flight mode, applied to pitch and roll separately, whose steady speeds are reached within 2 %, and (b) a lag on the yaw-rate command such that, with a fast yaw-rate loop, the heading does not swing back by more than 1.5 deg after the yaw stick is released.
+    method: test
+    category: vehicle
+    status: baseline
+  - id: VEH-REQ-023
+    title: Yaw curve, camera-level modes and wind-balanced braking
+    text: The equivalent autopilot shall offer, opt-in with legacy defaults, (a) a tabulated stick-to-yaw-rate curve reached within 2 %, (b) extra mode variants flown like any mode, and (c) a net brake law whose stopping distance differs by less than 10 % between a 3 m/s tailwind and headwind, less than half of the legacy difference, with less than 0.05 m/s of drift 10 s after the release.
+    method: test
+    category: vehicle
+    status: baseline
+  - id: VAL-REQ-012
+    title: Replay inputs of the real aircraft
+    text: The replay shall use the camera-level variant of a mode while the camera is above -5 deg, shall optionally hold each stick sample until the next one, and shall start from the heading held before the window, computed from past samples only.
+    method: test
+    category: tooling
+    status: baseline
+  - id: VEH-REQ-024
+    title: Push tilt limit in climb and at low battery
+    text: The equivalent autopilot shall offer, opt-in with legacy defaults, a tilt limit for the push along the commanded velocity that decreases to its climb value within 1 deg at full climb stick, without reducing the climb rate; the replay shall use the low-battery variant of a mode below 15 % charge.
+    method: test
+    category: vehicle
+    status: baseline
+  - id: VEH-REQ-025
+    title: Direct path of the speed command
+    text: The equivalent autopilot shall offer, opt-in with legacy defaults, a share of the horizontal speed command in the proportional path of the velocity loop, that shortens the lag of the course behind the nose in a turn and leaves the steady speed unchanged within 1 %; a warm start shall not add a jump of the commanded acceleration.
+    method: test
+    category: vehicle
+    status: baseline
+  - id: VEH-REQ-026
+    title: Soft height limit
+    text: The equivalent autopilot shall offer, opt-in with legacy defaults, a height limit above the take-off point that reduces the climb rate in proportion to the height still available, with the vertical loop tuned to the flight never exceeds the limit by more than 0.5 m, and does not affect descents.
+    method: test
+    category: vehicle
+    status: baseline
+  - id: VEH-REQ-027
+    title: Stick-to-tilt law
+    text: The equivalent autopilot shall offer, opt-in with legacy defaults, a law in which the horizontal stick commands a push fixed to the nose plus the correction of the wind, so that the steady ground speed at full stick changes by less than 1 % between 3 m/s of headwind and tailwind, the side tilt in a turn stays below a quarter of the forward tilt, and separate total and side tilt limits include the wind correction.
+    method: test
+    category: vehicle
+    status: baseline
+  - id: VAL-REQ-013
+    title: Replay start in a manoeuvre
+    text: The replay shall offer, opt-in with legacy defaults, a warm start with the measured acceleration of the window start, that at least halves the position error after 2 s of a window that starts during a speed change, and shall evaluate a wind model at the start position of the window.
+    method: test
+    category: tooling
+    status: baseline

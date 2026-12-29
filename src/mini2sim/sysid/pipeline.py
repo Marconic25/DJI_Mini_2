@@ -588,6 +588,11 @@ def _rel_ok(e: Estimate, max_rel: float) -> bool:
     return bool(np.isfinite(e.std) and e.value != 0 and e.std <= max_rel * abs(e.value))
 
 
+def _at_bound(r: ResponseResult) -> bool:
+    """True if any fitted parameter of a closed-loop response sits on its search bound."""
+    return any("at its bound" in w for w in r.warnings)
+
+
 def to_vehicle_params(
     result: IdentificationResult, base: VehicleParams, max_rel_std: float = 0.5
 ) -> VehicleParams:
@@ -617,7 +622,8 @@ def to_vehicle_params(
 
     A parameter is only mapped when its relative standard deviation is below ``max_rel_std``.
     Global (not per-mode) autopilot gains are taken from mode N if identified, else the first
-    mode.  The applied changes are recorded in ``extra['sysid_mapping']``.
+    mode; a response with any parameter at its fit bound is never used for them.  The applied
+    changes are recorded in ``extra['sysid_mapping']``.
     """
     log: list[dict] = []
 
@@ -745,6 +751,11 @@ def to_vehicle_params(
         ):
             r = result.get_response(m, ch)
             if r is None or key in glob:
+                continue
+            if _at_bound(r):
+                # a dynamic parameter pinned at its bound is not a measurement (e.g. a yaw
+                # response fitted on turn-arounds): keep looking in the next mode, else base
+                note(f"autopilot.{key}", None, None, "skipped", f"{m}/{ch}: parameter at bound")
                 continue
             if key == "rate_yaw":
                 if _rel_ok(r.tau_eq, max_rel_std):

@@ -22,9 +22,10 @@ Position, velocity and Euler angles come from the log (optionally a local linear
 fit over the first ``init_samples`` samples, which averages measurement noise), the body rates
 are zero and the motor speeds are the hover trim.  The equivalent autopilot is *warm-started*
 (:class:`WarmStartAutopilot`): its velocity-loop integrators are set to the values that hold the
-logged velocity against the modelled drag, otherwise a mid-flight re-initialisation would start
-with an artificial braking transient (the integrator is what supplies the thrust that balances
-the drag).  Disable with ``warm_start=False`` for diagnostics.
+logged velocity against the modelled drag, and its yaw loop to the logged turn rate.  Otherwise a
+mid-flight re-initialisation would start with an artificial braking transient (the integrator is
+what supplies the thrust that balances the drag).  Disable with ``warm_start=False`` for
+diagnostics.
 
 Wind
 ----
@@ -77,15 +78,31 @@ class WarmStartAutopilot(EquivalentAutopilot):
     the airframe force ``F`` (zero acceleration: thrust vector ``= -F - m g``, i.e.
     ``a_cmd = -F / m``) is ``I = (a_cmd + Kp v) / Ki``.  ``F`` is evaluated with the vehicle's own
     airframe model at the initial air-relative velocity and the hover rotor speed.
+
+    A window can also start in the middle of a turn.  The yaw-rate integrator is then set to the
+    value that holds the initial rate ``r`` (``Kp r / Ki``) and the lagged yaw command
+    (``yaw_cmd_tau``) to ``r``.  With the legacy yaw law (no lag) a turn at the rate limit runs
+    behind its heading reference by the lag of the rate loop, ``r * 2 zeta / wn`` (at the limit it
+    cannot catch up), and the reference starts there.  Without this the simulated aircraft stops
+    turning at the start of the window and then swings back: a heading error of 20-30 deg that no
+    model parameter explains.
+
+    ``accel0`` does the same for a window that starts while the aircraft is speeding up or
+    braking: the integral then also holds the thrust that gives this acceleration.
     """
 
     def __init__(self, params: VehicleParams, mixer=None, wind_ned=(0.0, 0.0, 0.0), rho=RHO0):
         super().__init__(params, mixer)
         self._wind0 = np.asarray(wind_ned, dtype=float).reshape(3)
         self._rho0 = float(rho)
+        #: heading the aircraft is holding at the window start [rad], None = the current one
+        self.heading_ref: float | None = None
+        #: acceleration at the window start, NED [m/s^2] (zero = steady flight)
+        self.accel0 = np.zeros(3)
 
     def reset(self, state: np.ndarray | None = None) -> None:
         super().reset(state)
+        self._r0 = None
         if state is None:
             return
         x = np.asarray(state, dtype=float)
@@ -95,13 +112,32 @@ class WarmStartAutopilot(EquivalentAutopilot):
         v_rel = x[3:6] - rot.T @ self._wind0
         w_h = np.sqrt(p.mass * G0 / (4.0 * p.rotor.kt * self._rho0 / RHO0))
         f_body, _ = airframe_force_moment(v_rel, self._rho0, np.full(4, w_h), p.aero, p.rotor)
-        a_cmd = -(rot @ f_body) / p.mass
+        a_cmd = -(rot @ f_body) / p.mass + self.accel0
         kp_h, ki_h = 2 * ap.vel_h_zeta * ap.vel_h_wn, ap.vel_h_wn**2
         kp_v, ki_v = 2 * ap.vel_v_zeta * ap.vel_v_wn, ap.vel_v_wn**2
         self.set_velocity_integrators(
             (a_cmd[:2] + kp_h * v_ned[:2]) / ki_h,
             float((a_cmd[2] + kp_v * v_ned[2]) / ki_v),
         )
+        if ap.brake_net_tau > 0.0:
+            push_h = a_cmd[:2]
+            if ap.stick_tilt_gain > 0.0:  # the stick-to-tilt law works with g tan(tilt)
+                push_h = push_h * (G0 - self.accel0[2]) / (G0 - a_cmd[2])
+            self._push = self.wind_push(*(push_h - self.accel0[:2]).tolist(), *v_ned[:2].tolist())
+        if self.heading_ref is not None:
+            self._psi_d = self.heading_ref
+        self._r0 = self._r_ref = float(x[12])
+        self._ir2 = self._r0 * 2.0 * ap.rate_yaw_zeta / ap.rate_yaw_wn
+
+    def step(self, dt, state, sticks, mode, rho=RHO0):
+        """First step only: heading reference of a turn at the rate limit (needs the mode)."""
+        if self._r0 is not None:
+            ap, r = self.ap, self._r0
+            if ap.yaw_cmd_tau == 0.0 and abs(r) >= 0.95 * ap.modes[mode].max_yaw_rate:
+                lead = r * 2.0 * ap.rate_yaw_zeta / ap.rate_yaw_wn
+                self._psi_d = float(wrap_angle(self._psi_d + lead))
+            self._r0 = None
+        return super().step(dt, state, sticks, mode, rho)
 
 
 class _WarmVehicle(Mini2Vehicle):
@@ -110,9 +146,14 @@ class _WarmVehicle(Mini2Vehicle):
     def __init__(self, params, wind_ned, rho):
         super().__init__(params)
         self._warm = (wind_ned, rho)
+        self.heading_ref: float | None = None
+        self.accel0 = np.zeros(3)
 
     def make_autopilot(self) -> EquivalentAutopilot:
-        return WarmStartAutopilot(self.params, self.mixer, *self._warm)
+        ap = WarmStartAutopilot(self.params, self.mixer, *self._warm)
+        ap.heading_ref = self.heading_ref
+        ap.accel0 = self.accel0
+        return ap
 
 
 # ---------------------------------------------------------------------------- result container
@@ -188,7 +229,7 @@ def _initial_fit(df: pd.DataFrame, i0: int, n: int) -> dict[str, float]:
 
     ``n = 1``: the sample itself (Euler rates zero).  ``n >= 3``: local linear least-squares fit
     over ``n`` samples centred on ``i0`` (clipped at the ends of the log), evaluated at ``t0``;
-    the slopes of the attitude angles give the initial Euler rates.
+    the slopes give the initial Euler rates and acceleration.
     """
     m = max((n - 1) // 2, 0)
     lo, hi = max(i0 - m, 0), min(i0 + m + 1, len(df))
@@ -201,11 +242,11 @@ def _initial_fit(df: pd.DataFrame, i0: int, n: int) -> dict[str, float]:
         if len(t) >= 3:
             slope, icpt = np.polyfit(t, v, 1)
             out[c] = float(icpt)
-            if c in ("roll", "pitch", "yaw"):
+            if not c.startswith("pos"):
                 out[c + "_rate"] = float(slope)
         else:
             out[c] = float(df[c].iloc[i0])
-            if c in ("roll", "pitch", "yaw"):
+            if not c.startswith("pos"):
                 out[c + "_rate"] = 0.0
     s = df["batt_soc"].to_numpy(dtype=float)[lo:hi] if "batt_soc" in df.columns else None
     soc = float(s[i0 - lo]) if s is not None and np.isfinite(s[i0 - lo]) else np.nan
@@ -236,6 +277,44 @@ def _x0(sim: Simulator, st: dict[str, float]) -> np.ndarray:
 
 
 # ---------------------------------------------------------------------------- replay
+def _held_heading(t: np.ndarray, yaw: np.ndarray, rc_yaw: np.ndarray, i: int) -> float | None:
+    """Heading held at sample ``i``, from the log up to ``i`` only (None if the yaw stick was used).
+
+    A pitch or roll step shakes the nose by 2-3 deg for a second; the aircraft then returns to the
+    heading it holds.  That heading is the median since 1.5 s after the last yaw input (2 s back
+    at most: in gusts at full tilt the held heading creeps), not the reading at the instant the
+    window starts.
+    """
+    past = np.flatnonzero((np.abs(rc_yaw[: i + 1]) > 0.03) | (t[: i + 1] < t[i] - 2.0))
+    a = int(np.searchsorted(t, t[past[-1]] + 1.5)) if past.size else 0
+    return None if a >= i else float(wrap_angle(np.median(np.unwrap(yaw[a : i + 1]))))
+
+
+def camera_level_modes(modes, camera_pitch, available, level_deg: float = -5.0) -> list[str]:
+    """Use the camera-level variant ``<mode>0`` of a mode while the camera looks at the horizon.
+
+    The Mini 2 flies about 20 % slower in C and N mode at full stick with the camera at 0 deg than
+    with the camera tilted down.  A vehicle model describes this with extra modes ``C0`` / ``N0``;
+    modes without such a variant in ``available`` are left alone.
+    """
+    level = np.asarray(camera_pitch, dtype=float) > level_deg
+    if len(level) != len(modes):
+        raise ValueError("camera_pitch needs one value per log sample")
+    return [
+        f"{m}0" if up and f"{m}0" in available else m for m, up in zip(modes, level, strict=True)
+    ]
+
+
+def low_battery_modes(modes, soc, available, low: float = 0.15) -> list[str]:
+    """Use the variant ``<mode>L`` of a mode once the battery charge is below ``low``.
+
+    With a nearly empty battery the Mini 2 leans less at full stick in S mode (below 30 deg instead
+    of 36 deg).  Seen from 13 % down, not seen at 22 %: ``low`` lies between the two.
+    """
+    empty = np.asarray(soc, dtype=float) < low
+    return [f"{m}L" if e and f"{m}L" in available else m for m, e in zip(modes, empty, strict=True)]
+
+
 def replay(
     log: pd.DataFrame,
     params: VehicleParams,
@@ -250,6 +329,9 @@ def replay(
     atmosphere_dT: float = 0.0,  # noqa: N803
     min_window_s: float = 1.0,
     simulator_kwargs: dict | None = None,
+    camera_pitch=None,
+    hold_sticks: bool = False,
+    init_acceleration: bool = False,
 ) -> ReplayResult:
     """Replay the sticks and modes of ``log`` through the simulator with ``params``.
 
@@ -276,6 +358,9 @@ def replay(
         initialise the autopilot integrators at the steady-state values (see module docstring).
     stick_delay_s
         the simulator sees the stick history delayed by this time (log latency compensation).
+    init_acceleration
+        start the velocity loops with the thrust of the measured acceleration (same local fit as
+        the body rates) instead of steady flight; matters when a window starts in a manoeuvre.
     """
     validate_flight_log(log)
     t = log["t"].to_numpy(dtype=float)
@@ -293,7 +378,12 @@ def replay(
 
     wind_model, wind_ned = _wind_model(wind)
     sticks = np.nan_to_num(log[list(_STICKS)].to_numpy(dtype=float))
+    yaw_log = log["yaw"].to_numpy(dtype=float)
     modes = _modes(log)
+    if camera_pitch is not None:
+        modes = camera_level_modes(modes, camera_pitch, params.autopilot.modes)
+    if "batt_soc" in log:
+        modes = low_battery_modes(modes, log["batt_soc"], params.autopilot.modes)
 
     # window boundaries as sample indices
     if window_s is None:
@@ -331,10 +421,20 @@ def replay(
     for k, (i0, i1) in enumerate(bounds):
         st = _initial_fit(log, i0, init_samples)
         x0 = _x0(sim, st)
+        if warm_start:
+            veh.heading_ref = _held_heading(t, yaw_log, sticks[:, 3], i0)
+            if init_acceleration:
+                veh.accel0 = np.array([st[f"vel_{a}_rate"] for a in "ned"])
+            if hasattr(wind, "velocity_ned"):  # a wind that changes with height
+                veh._warm = (np.asarray(wind.velocity_ned(0.0, x0[:3]), dtype=float), rho0)
         t_rel = t[i0 : i1 + 1] - t[i0]
         # stick history seen by the simulator (optionally delayed); the schedule is evaluated at
         # the autopilot ticks, clamped at its ends
-        sch = Schedule.from_table(t_rel + stick_delay_s, sticks[i0 : i1 + 1], modes[i0 : i1 + 1])
+        ts, st, md = t_rel + stick_delay_s, sticks[i0 : i1 + 1], modes[i0 : i1 + 1]
+        if hold_sticks:  # each value lasts until 1 ms before the next sample
+            ts = np.column_stack([ts[:-1], ts[1:] - 1e-3]).ravel()
+            st, md = np.repeat(st[:-1], 2, axis=0), [m for m in md[:-1] for _ in range(2)]
+        sch = Schedule.from_table(ts, st, md)
         dur = max(np.floor(t_rel[-1] / period + 1e-9) * period, period)
         res = sim.run(dur, sch, modes=sch.mode_at(np.arange(int(round(dur / period))) * period),
                       x0=x0, record_rate_hz=100.0)  # fmt: skip

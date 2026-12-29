@@ -92,6 +92,16 @@ def _expo(x: float, e: float) -> float:
     return (1.0 - e) * x + e * x * x * x
 
 
+def _interp(x: float, xs: Sequence[float], ys: Sequence[float]) -> float:
+    """Linear interpolation, constant outside the range (scalar ``np.interp``)."""
+    if x <= xs[0]:
+        return ys[0]
+    for i in range(1, len(xs)):
+        if x <= xs[i]:
+            return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1])
+    return ys[-1]
+
+
 def _yaw_of(q0: float, q1: float, q2: float, q3: float) -> float:
     """Yaw of the (normalised) quaternion; gimbal lock delegates to the core routine."""
     n = math.sqrt(q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3)
@@ -135,6 +145,21 @@ class EquivalentAutopilot:
         self._kq_h = 0.5 * RHO0 * 0.5 * (params.aero.cda[0] + params.aero.cda[1]) / self.mass
         self.reset()
 
+    def _calm_drag(self, v0: float, v1: float) -> float:
+        """Drag per unit mass and speed [1/s] that the wind correction leaves uncancelled."""
+        return self.ap.stick_tilt_gain or self._kq_h * math.hypot(v0, v1) + self._kl_h
+
+    def wind_push(self, d0: float, d1: float, v0: float, v1: float) -> tuple[float, float]:
+        """Wind correction [m/s^2] for the measured drag ``d`` at the ground velocity ``v``.
+
+        The drag felt in flight minus the drag the same ground speed would give in calm air is
+        what the wind adds; ``wind_overcomp`` scales that part up.
+        """
+        kc = self._calm_drag(v0, v1)
+        e = self.ap.wind_overcomp if self.ap.stick_tilt_gain > 0.0 else 0.0
+        ka = self._kq_h * math.hypot(v0, v1) + self._kl_h if e else 0.0
+        return d0 - kc * v0 + e * (d0 - ka * v0), d1 - kc * v1 + e * (d1 - ka * v1)
+
     # ------------------------------------------------------------------ state
     def reset(self, state: np.ndarray | None = None) -> None:
         """Clear integrators and hold latches; optionally initialise heading from ``state``."""
@@ -147,6 +172,10 @@ class EquivalentAutopilot:
         self._hold_h: tuple[float, float] | None = None
         self._hold_d: float | None = None
         self._psi_d: float | None = None
+        self._r_ref = 0.0  # lagged yaw-rate command (``yaw_cmd_tau``)
+        self._push = (0.0, 0.0)  # estimated wind push, N and E [m/s^2] (``brake_net_tau``)
+        self._prev: tuple[float, ...] | None = None  # last velocity (NED), thrust / mass
+        self._seeded = False  # integrators set from outside, command path not yet subtracted
         self._diag = None
         if state is not None:
             q = np.asarray(state, dtype=float)[6:10]
@@ -170,6 +199,7 @@ class EquivalentAutopilot:
         self._ivh0 = float(int_v_h[0])
         self._ivh1 = float(int_v_h[1])
         self._int_v_d = float(int_v_d)
+        self._seeded = True
 
     @property
     def _int_rate(self) -> np.ndarray:
@@ -235,9 +265,16 @@ class EquivalentAutopilot:
         roll = _expo(_deadband(st.rc_roll, db), ap.stick_expo_h)
         thr = _expo(_deadband(st.rc_throttle, db), ap.stick_expo_v)
         yaw_st = _expo(_deadband(st.rc_yaw, db), ap.stick_expo_yaw)
+        if lim.yaw_curve:
+            frac = (0.0, *lim.yaw_curve)
+            yaw_st = math.copysign(_interp(abs(float(st.rc_yaw)), ap.yaw_knots, frac), st.rc_yaw)
 
         # ---- horizontal velocity command (NED) --------------------------------
         sh0, sh1 = pitch, roll
+        if lim.stick_curve_h:  # measured curve of the mode, on each stick axis by itself
+            knots, frac = ap.stick_knots, (0.0, *lim.stick_curve_h)
+            sh0 = math.copysign(_interp(abs(float(st.rc_pitch)), knots, frac), pitch)
+            sh1 = math.copysign(_interp(abs(float(st.rc_roll)), knots, frac), roll)
         n = math.sqrt(sh0 * sh0 + sh1 * sh1)
         if n > 1.0:
             sh0 /= n
@@ -277,12 +314,30 @@ class EquivalentAutopilot:
                 hs = ap.hold_speed_max
                 vcd = -hs if vcd < -hs else (hs if vcd > hs else vcd)
 
+        if ap.max_height > 0.0 and vcd < 0.0:  # soft height limit: slow the climb near the top
+            vcd = max(vcd, -max(ap.height_limit_gain * (ap.max_height + pz), 0.0))
+
+        # ---- wind push = thrust acceleration - measured acceleration - calm-air drag --------
+        net = ap.brake_net_tau > 0.0
+        if net and self._prev is not None:
+            g = min(dt / ap.brake_net_tau, 1.0)
+            (o0, o1, o2, ft), (b0, b1) = self._prev, self._push
+            if ap.stick_tilt_gain > 0.0 and r22 > 0.1:  # what tilt and accelerometer tell
+                ft = (G0 - (v2 - o2) / dt) / r22
+            p0, p1 = self.wind_push(-ft * r02 - (v0 - o0) / dt, -ft * r12 - (v1 - o1) / dt, v0, v1)
+            self._push = (b0 + (p0 - b0) * g, b1 + (p1 - b1) * g)
+
         # ---- velocity loops (I-P) ------------------------------------------------
         ki_h, kp_h = self._ki_h, self._kp_h
+        b = ap.vel_h_cmd_weight if n > 0.0 else 0.0  # direct path of the stick command only
+        if self._seeded:
+            self._ivh0 -= kp_h * b * vch0 / ki_h
+            self._ivh1 -= kp_h * b * vch1 / ki_h
+            self._seeded = False
         ih0 = self._ivh0 + (vch0 - v0) * dt
         ih1 = self._ivh1 + (vch1 - v1) * dt
-        ah0 = ki_h * ih0 - kp_h * v0
-        ah1 = ki_h * ih1 - kp_h * v1
+        ah0 = ki_h * ih0 + kp_h * (b * vch0 - v0)
+        ah1 = ki_h * ih1 + kp_h * (b * vch1 - v1)
         limited_h = False
         braking = ap.brake_gain_h > 0.0 and n == 0.0 and self._hold_h is None
         if braking:  # stick release: brake law; the integrators track it (bumpless hand-over)
@@ -293,16 +348,24 @@ class EquivalentAutopilot:
             if m > lim_b:
                 ah0 *= lim_b / m
                 ah1 *= lim_b / m
+            if net:  # the drag already brakes: command only the rest, and balance the wind
+                kc = self._calm_drag(v0, v1)
+                ah0 += kc * v0 + self._push[0]
+                ah1 += kc * v1 + self._push[1]
             ih0 = (ah0 + kp_h * v0) / ki_h
             ih1 = (ah1 + kp_h * v1) / ki_h
+        tilt_law = ap.stick_tilt_gain > 0.0 and n > 0.0
+        if tilt_law:  # push fixed to the nose, plus the wind correction; the drag sets the speed
+            ah0 = ap.stick_tilt_gain * vch0 + self._push[0]
+            ah1 = ap.stick_tilt_gain * vch1 + self._push[1]
         c0 = c1 = 0.0
-        if ap.accel_limit_net and not braking:  # acceleration that balances the drag
+        if ap.accel_limit_net and not braking and not tilt_law:  # balances the drag
             kc = self._kq_h * math.hypot(v0, v1) + self._kl_h
-            c0, c1 = kc * v0, kc * v1
+            c0, c1 = kc * v0 + self._push[0], kc * v1 + self._push[1]
         ah0 -= c0
         ah1 -= c1
         m = math.sqrt(ah0 * ah0 + ah1 * ah1)
-        if not braking and m > lim.max_accel_h:
+        if not braking and not tilt_law and m > lim.max_accel_h:
             s = lim.max_accel_h / m
             ah0 *= s
             ah1 *= s
@@ -319,6 +382,16 @@ class EquivalentAutopilot:
 
         # tilt limit on the thrust vector
         a_up = G0 - a_d  # required specific force along local up, > 0
+        if tilt_law or (braking and ap.stick_tilt_gain > 0.0):
+            # the command is a tilt, atan(a / g), whatever thrust the vertical loop asks for
+            ah0 *= a_up / G0
+            ah1 *= a_up / G0
+        if tilt_law and lim.side_tilt_deg > 0.0:
+            side = ah1 * cpsi - ah0 * spsi
+            top = a_up * math.tan(math.radians(lim.side_tilt_deg))
+            over = side - min(max(side, -top), top)
+            ah0 += over * spsi
+            ah1 -= over * cpsi
         max_h = a_up * math.tan(lim.max_tilt)
         m = math.sqrt(ah0 * ah0 + ah1 * ah1)
         if m > max_h:
@@ -327,9 +400,27 @@ class EquivalentAutopilot:
             ah1 *= s
             limited_h = True
 
-        if not limited_h:
+        push = lim.push_tilt_deg > 0.0 and not braking and not tilt_law
+        vc = math.hypot(vch0, vch1)
+        if push and vc > 1e-6:  # less tilt to push forward than to brake or turn
+            d0, d1 = vch0 / vc, vch1 / vc
+            over = ah0 * d0 + ah1 * d1 - a_up * math.tan(lim.push_tilt(-vcd / lim.max_climb))
+            if over > 0.0:
+                ah0 -= over * d0
+                ah1 -= over * d1
+                limited_h = True
+
+        if tilt_law:  # the integrators track the command (bumpless hand-over)
+            self._ivh0 = (ah0 + kp_h * v0) / ki_h
+            self._ivh1 = (ah1 + kp_h * v1) / ki_h
+        elif not limited_h:
             self._ivh0 = ih0
             self._ivh1 = ih1
+        elif push:  # freeze only what asks for more of the same, or a turn keeps the old direction
+            e0, e1, m2 = vch0 - v0, vch1 - v1, ah0 * ah0 + ah1 * ah1
+            more = max(e0 * ah0 + e1 * ah1, 0.0) / m2 if m2 > 0.0 else 0.0
+            self._ivh0 += (e0 - more * ah0) * dt
+            self._ivh1 += (e1 - more * ah1) * dt
         if not limited_v:
             self._int_v_d = iv_new
 
@@ -340,9 +431,15 @@ class EquivalentAutopilot:
         thrust = -(f0 * r02 + f1 * r12 + f2 * r22)  # f . (-z_b)
         if thrust < 0.0:
             thrust = 0.0
+        self._prev = (v0, v1, v2, thrust / mass)
 
         # ---- attitude loop ----------------------------------------------------------
         r_cmd = yaw_st * lim.max_yaw_rate
+        ym = lim.max_yaw_rate
+        if ap.yaw_cmd_tau > 0.0:  # coasting: the reference slows down like the aircraft
+            self._r_ref += (r_cmd - self._r_ref) * min(dt / ap.yaw_cmd_tau, 1.0)
+            r_cmd = self._r_ref
+            ym *= 1.2  # room to stay on the reference at full stick
         psi_d = _wrap_pi(self._psi_d + r_cmd * dt)
         err = _wrap_pi(psi_d - psi)
         em = self._err_max
@@ -376,7 +473,6 @@ class EquivalentAutopilot:
         oc1 = -k_att * e1 + r_cmd * r21
         oc2 = -k_yaw * e2 + r_cmd * r22
         # the yaw-rate command (feed-forward + heading error) never exceeds the mode limit
-        ym = lim.max_yaw_rate
         oc2 = -ym if oc2 < -ym else (ym if oc2 > ym else oc2)
 
         # ---- body-rate PI -------------------------------------------------------------

@@ -53,7 +53,7 @@ from its steady tail (last 50 %).
 in the heading frame (forward, right) follows from the logged Euler angles (thrust vector
 `-T z_b`, `T cos(theta) cos(phi) = m g_eff`):
 
-    a_t = ( -g_eff tan(theta),  g_eff tan(phi) / cos(theta) ),     g_eff = g - d(v_up)/dt
+    a_t = ( -g_eff tan(theta),  g_eff tan(phi) / cos(theta) ),     g_eff = g + d(v_up)/dt
 
 and the observation `y = R(psi) a_t - dv_g/dt` (NED, ground acceleration subtracted, so slow
 residual transients do not bias the result) must equal `D(v_a)/m` with the vehicle's drag law

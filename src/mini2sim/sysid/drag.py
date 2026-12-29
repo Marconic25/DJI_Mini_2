@@ -6,7 +6,7 @@ In steady level flight the horizontal component of the thrust vector balances th
 drag.  With the thrust specific force in the heading frame (forward, right) obtained from the
 logged Euler angles (see :func:`mini2sim.sysid._common.tilt_accel`)::
 
-    a_t = ( -g_eff tan(theta),  g_eff tan(phi) / cos(theta) ),     g_eff = g - d(v_up)/dt
+    a_t = ( -g_eff tan(theta),  g_eff tan(phi) / cos(theta) ),     g_eff = g + d(v_up)/dt
 
 the horizontal momentum equation ``m dv_g/dt = m R(psi) a_t - D`` gives, at (quasi-)steady state,
 

@@ -86,7 +86,15 @@ def main(argv: list[str] | None = None) -> int:
     for path in args.logs:
         log = load_flight_log(path, args.rate)
         replays = {
-            h: replay(log, params, wind, window_s=h, stick_delay_s=args.stick_delay)
+            # windows shorter than 1 s (e.g. 0.5 s) must not be dropped by the 1 s default minimum
+            h: replay(
+                log,
+                params,
+                wind,
+                window_s=h,
+                stick_delay_s=args.stick_delay,
+                min_window_s=min(1.0, h) if h else 1.0,
+            )
             for h in horizons
         }
         endurance = None

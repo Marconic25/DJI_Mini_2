@@ -2,7 +2,9 @@
 
 I wanted to know how well a physics-based simulator can reproduce a small consumer drone if
 all you have is its own flight logs. This repository is my attempt: a six-degree-of-freedom
-simulator of a DJI Mini 2, with its parameters fitted from about 41 minutes of real flights.
+simulator of a DJI Mini 2, with its parameters fitted from 11 real flights (96 minutes of logs). The question behind it: how much of an
+aircraft can its own logs reveal? This is close to the hardest case, a closed-loop drone with no
+motor commands and a 10 Hz log.
 
 ![The logged flight (dark) next to the simulator driven by the same stick inputs (cyan)](docs/img/replay.gif)
 
@@ -18,37 +20,75 @@ logged state, and in between it has to predict on its own.
   its three modes (Cine, Normal, Sport).
 - Reads DJI flight logs (decoded with `dji-log-parser`), cuts them into manoeuvres and fits the
   model parameters, with uncertainty.
+- Measures a performance map from flight: power against airspeed, best-endurance and best-range
+  speed, drag area and speed derivatives.
+- Designs a test in simulation before it is flown: what is identifiable, and how long to fly.
 - Replays a real flight in the simulator and measures the error.
-- Estimates power, endurance and range, and runs Monte Carlo over the fitted parameters.
 
-## Results
+## What the logs can and cannot tell
 
-Four flights on 28 and 30 November 2026, flown to a [test plan](docs/flight_test_plan.md).
+The autopilot closes the loop: the log holds the pilot's sticks and the aircraft state, and no
+motor command. Steady flight and the translational dynamics are observable, because attitude and
+velocity are both logged. Rotational derivatives are not: that needs motor commands and an IMU at
+100 Hz or more. The [test design study](docs/test_design.md) shows this in simulation.
 
-| Fitted quantity | Value |
+## Performance measured in flight
+
+Speed sweep with reciprocal legs, so that wind and drag can be told apart. Uncertainties are
+U95 (about 95 %).
+
+| Quantity | Value |
 |---|---|
-| Hover electrical power | 33.8 ± 0.2 W |
-| Full-stick speed, Cine / Normal / Sport | 6.0 / 7.5 / 14.9 m/s |
-| Full-stick yaw rate, Cine / Normal / Sport | 24 / 48 / 105 deg/s |
-| Usable battery capacity | 1.87 Ah |
+| Hover electrical power | 34.4 W |
+| Minimum electrical power | 32 ± 2 W |
+| Best-endurance speed | 4.3 m/s (95 % interval: below 5.9) |
+| Best-range speed | 10.5 m/s (95 % interval: above 10.0) |
+| Parasitic drag area CdA | 0.0038 ± 0.0011 m² |
+| Linear rotor drag | 0.063 ± 0.006 N/(m/s) |
 
-Replay error grows with the prediction horizon: about 0.04 m at 0.5 s, 0.9 m at 5 s and 4.2 m
-at 20 s (means). For scale, a published nano-drone benchmark reports 0.13 m at 0.5 s indoors
-with motion capture. I replayed every clean stick step separately and checked it against
-FAA-style tolerance bands. Pitch and throttle steps pass. Lateral speed in Normal mode and yaw
-at partial stick do not, and those are the next things to fix.
+Checks that failed, and are reported as failed:
+
+- The best-endurance speed predicted before the flight was 6.4 m/s. At 10 m/s the aircraft needs
+  18 % more power than the nominal model said. The measured drag closes about half of that gap.
+- The speed derivative `X_u` was estimated in two ways, from the slope of the drag curve and from
+  transients with the stick as instrumental variable. They agree from 10 m/s up and differ by
+  18 to 24 % at 2, 6 and 8 m/s. The built-in check of the second method (it must return gravity)
+  is within 4 % up to 4 m/s and fails above.
+
+Method and limits: [performance map](docs/performance_map.md),
+[translational derivatives](docs/translational_derivatives.md).
+
+## How well the model predicts
+
+The simulator gets the logged sticks, mode, camera angle and battery charge, restarts from the
+logged state every 20 s, and the largest horizontal error of each window is scored. The limits
+were written first: median 3.5 m and 95th percentile 10 m.
+
+| Test, on flights kept out of the fit | Median / 95th percentile | Verdict |
+|---|---|---|
+| Cine, 23 December | 1.7 / 4.1 m | passed |
+| Normal, 23 December | 3.4 / 5.9 m | passed, by 0.1 m |
+| Sport, 23 December | 12.7 / 18.0 m | not passed |
+| Sport, blind, 24 December | 12.2 / 21.8 m | not passed |
+| Sport, blind, 26 December | 13.8 / 27.8 m | not passed |
+| Normal, blind, 26 December | 4.7 / 7.4 m | not passed |
+
+The 23 December flights never entered the fit of the parameters, but the model structure was
+chosen while they did, and they were scored more than once. The blind flights were decoded after
+model, wind and scoring script had been frozen, and scored once. In Sport the model holds for a
+few seconds, not for 20. Most of the error is heading and a slow drift, probably wind.
 
 ![Stick steps against tolerance bands](docs/img/fidelity_steps.png)
 
-The stick-curve fit, the `Tripod` finding and the open-loop drift study are in
-[calibration](docs/calibration.md).
+Stick steps of the first model (November flights) against FAA-style tolerance bands. What the
+failures led to, and every later change, are in [calibration](docs/calibration.md).
 
 ## Limits
 
-The 30 November flight was used both to fit and to check the model, so these numbers show how
-well it reproduces its own training data. They are not a held-out validation. I plan to fly a
-separate validation flight and run the same report on it. The model assumes a constant wind
-and knows nothing about gusts, and the 10 Hz log rate hides the fast attitude dynamics.
+- No motor commands: rotational derivatives are not identifiable.
+- The 10 Hz log loses part of short stick taps.
+- Wind is estimated from the aircraft itself, and the current sensor accuracy is assumed.
+- One airframe.
 
 ## How I checked it
 
@@ -70,6 +110,10 @@ pip install -e ".[dev]"
 pytest -m "not slow"
 python -m mini2sim.vv.traceability
 
+python scripts/check_flight_log.py LOG.json
+python scripts/run_test_design.py
+python scripts/run_performance_map.py LOG.json --mass 0.242
+python scripts/run_translational.py LOG.json --mass 0.242
 python scripts/run_identification.py LOG.json --out build/identified.yaml
 python scripts/build_calibrated_model.py build/identified.yaml LOG.json --out build/calibrated.yaml
 python scripts/run_validation.py build/calibrated.yaml HELD_OUT.json --out build/validation
@@ -91,4 +135,7 @@ tooling, `viz/` and `viewer/` replay and 3D viewer.
 More detail: [equations](docs/equations.md), [vehicle model](docs/vehicle_model.md),
 [simulator](docs/simulator.md), [log pipeline](docs/data_pipeline.md),
 [system identification](docs/sysid.md), [calibration on real flights](docs/calibration.md),
-[validation](docs/validation.md), [performance](docs/performance.md).
+[validation](docs/validation.md), [performance](docs/performance.md),
+[performance map](docs/performance_map.md), [test design](docs/test_design.md),
+[translational derivatives](docs/translational_derivatives.md),
+[flight-day runbook](docs/flight_day_runbook.md).

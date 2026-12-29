@@ -163,3 +163,21 @@ def test_pipeline_on_wp2_kinematic_log_and_missing_data():
     assert res.hover is not None and res.hover.power is None
     with pytest.raises(ValueError):
         identify([], MASS)
+
+
+@pytest.mark.req("ID-REQ-005")
+def test_response_at_bound_is_not_mapped_to_global_gain(run):
+    """A response whose fit hit a parameter bound (e.g. a yaw fit on turn-arounds) must not set
+    a global autopilot gain: the base value is kept and the skip is recorded."""
+    import copy
+
+    res = copy.deepcopy(run[0])
+    yaw = res.get_response("N", "yaw")
+    yaw.warnings.append("parameter tau at its bound")
+    base = load_params()
+    new = to_vehicle_params(res, base)
+    assert new.autopilot.rate_yaw_wn == base.autopilot.rate_yaw_wn
+    skipped = [m for m in new.extra["sysid_mapping"] if m["kind"] == "skipped"]
+    assert any(m["param"] == "autopilot.rate_yaw" and "at bound" in m["source"] for m in skipped)
+    # without the warning the same result maps the yaw gain
+    assert to_vehicle_params(run[0], base).autopilot.rate_yaw_wn != base.autopilot.rate_yaw_wn

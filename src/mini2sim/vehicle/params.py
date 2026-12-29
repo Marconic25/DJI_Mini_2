@@ -177,6 +177,28 @@ class ModeLimits:
     max_yaw_rate_deg_s: float
     #: horizontal deceleration limit while braking (sticks centred); 0 = use ``max_accel_h``
     max_decel_h: float = 0.0
+    #: horizontal speed at the stick deflections ``AutopilotParams.stick_knots``, as fractions of
+    #: ``max_speed_h`` (linear in between, last value 1), applied to
+    #: pitch and roll separately.  Empty = ``stick_expo_h`` for this mode.
+    stick_curve_h: tuple[float, ...] = ()
+    #: yaw rate at the stick deflections ``AutopilotParams.yaw_knots``, as fractions of
+    #: ``max_yaw_rate_deg_s``.  Empty = ``stick_expo_yaw`` for this mode.
+    yaw_curve: tuple[float, ...] = ()
+    #: tilt available to push along the commanded velocity [deg], in level flight or descent and in
+    #: a full-stick climb (linear in the commanded climb rate in between).  Lifting the aircraft
+    #: faster leaves less to pull it forward.  Braking and turning keep ``max_tilt_deg``.
+    #: 0 (legacy) = no separate limit; the climb value needs the first one.
+    push_tilt_deg: float = 0.0
+    push_tilt_climb_deg: float = 0.0
+    #: tilt available to the side of the nose [deg], wind correction included; used only with
+    #: ``AutopilotParams.stick_tilt_gain``.  0 = no separate limit.
+    side_tilt_deg: float = 0.0
+
+    def push_tilt(self, climb_fraction: float) -> float:
+        """Push tilt limit [rad] at a commanded climb of ``climb_fraction`` times ``max_climb``."""
+        full = self.push_tilt_climb_deg or self.push_tilt_deg
+        f = min(max(climb_fraction, 0.0), 1.0)
+        return float(np.deg2rad(self.push_tilt_deg + (full - self.push_tilt_deg) * f))
 
     @property
     def max_tilt(self) -> float:
@@ -228,6 +250,40 @@ class AutopilotParams:
     #: (limited to the mode ``max_decel_h``) until the hold latches; 0 = legacy (the normal I-P
     #: velocity loop tracks a zero command).  The Mini 2 stops about twice as fast as it speeds up.
     brake_gain_h: float = 0.0
+    #: apply the brake law to the *net* deceleration (the drag is part of it, not added to it) and
+    #: balance the wind: the push of the wind is estimated from thrust, tilt and acceleration with
+    #: this time constant [s].  0 (legacy) = drag adds to the brake, wind drift after the stop.
+    brake_net_tau: float = 0.0
+    #: stick deflections of the per-mode speed curves ``ModeLimits.stick_curve_h``; the first one
+    #: is the dead band (zero speed there), the last one 1.
+    stick_knots: tuple[float, ...] = ()
+    #: same for the yaw curves ``ModeLimits.yaw_curve``.
+    yaw_knots: tuple[float, ...] = ()
+    #: lag of the yaw-rate command [s].  The Mini 2 coasts through a few degrees when the yaw stick
+    #: is released and holds the heading where it stops; with 0 (legacy) the heading reference
+    #: stops at once and the aircraft swings back to it.  The lag measured in flight is all here,
+    #: so use it with a fast inner loop (``rate_yaw_wn`` about 20 rad/s).
+    yaw_cmd_tau: float = 0.0
+    #: share of the speed command in the proportional path of the horizontal velocity loop:
+    #: ``a = Ki I + Kp (b v_cmd - v)``.  0 (legacy) = the command acts through the integral only.
+    #: In a fast turn the command rotates with the nose; the Mini 2 leans towards the new
+    #: direction at once, while a loop with ``b = 0`` averages the old directions and turns wide.
+    vel_h_cmd_weight: float = 0.0
+    #: height limit above the take-off point [m] (0 = none).  The DJI limit is a soft one: the
+    #: climb rate is at most ``height_limit_gain`` [1/s] times the height still available
+    #: (measured in three flights at 120 m; 0.7 with the lag of the vertical loop).
+    max_height: float = 0.0
+    height_limit_gain: float = 1.0
+    #: stick-to-tilt law [1/s], 0 (legacy) = the velocity loop above.  With the horizontal sticks
+    #: pushed the Mini 2 does not chase a speed: it holds a push proportional to the shaped stick,
+    #: ``stick_tilt_gain * max_speed_h`` at full stick, fixed to the nose, and adds what is needed
+    #: to cancel the wind (needs ``brake_net_tau`` > 0).  The speed settles where the drag balances
+    #: the push; in a turn nothing corrects the slip, so the aircraft drifts wide.  The gain is the
+    #: calm-air drag per unit mass and speed that the correction leaves uncancelled.
+    stick_tilt_gain: float = 0.0
+    #: fraction by which the wind correction of the stick-to-tilt law exceeds the wind push
+    #: (0.08 in flight: the aircraft creeps slightly into the wind).
+    wind_overcomp: float = 0.0
 
 
 @dataclass(frozen=True)

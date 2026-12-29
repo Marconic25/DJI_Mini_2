@@ -274,7 +274,7 @@ class Simulator:
             mode_list = list(modes)
             if len(mode_list) != n_ctrl:
                 raise ValueError("per-tick mode list must match the number of autopilot ticks")
-        bad = set(mode_list) - {"C", "N", "S"}
+        bad = set(mode_list) - set(self.vehicle.params.autopilot.modes)
         if bad:
             raise ValueError(f"unknown flight modes {bad}")
         return stk, mode_list
@@ -355,7 +355,7 @@ class Simulator:
             wind = zero3 if wind_model is None else np.asarray(wind_model.velocity_ned(t, x[:3]))
             row = stk[k]
             cmd = clip_cmd(ap.step(t_ctrl_step, x[:13], Sticks(*row.tolist()), mode_list[k], rho))
-            mcode = mode_code[mode_list[k]]
+            mcode = mode_code[mode_list[k][0]]  # "N0" (camera-level variant) is logged as "N"
             for _ in range(sub):
                 if step_idx % rec_every == 0:
                     X[irec] = x
