@@ -384,7 +384,7 @@ def horizon_figure(profile: pd.DataFrame, path, title: str = "", literature=LITE
 
 
 def steps_figure(fid: StepFidelity, path, title: str = "", max_events: int = 16):
-    """Small multiples of the replayed steps: aircraft (dark) against simulation (cyan), with the
+    """Small multiples of the replayed steps: aircraft (black) against simulation (blue), with the
     steady-response tolerance band around the aircraft's final value."""
     import matplotlib
 
@@ -403,8 +403,8 @@ def steps_figure(fid: StepFidelity, path, title: str = "", max_events: int = 16)
         unit = STEP_CHANNELS[ev.channel][2]
         ys = float(np.median(d["log"][d["t"] >= 0.6 * d["t"][-1]]))
         ax.axhspan(ys - d["tol_steady"], ys + d["tol_steady"], color="0.85", lw=0)
-        ax.plot(d["t"], d["log"], color="0.15", lw=1.6, label="aircraft")
-        ax.plot(d["t"], d["sim"], color="#1f9bb0", lw=1.6, label="simulation")
+        ax.plot(d["t"], d["log"], color="#111111", lw=1.8, label="aircraft")
+        ax.plot(d["t"], d["sim"], color="#0b3fb5", lw=1.8, label="simulation")
         ax.axvline(0, color="0.6", lw=0.8)
         ok = "PASS" if row["pass"] else "FAIL"
         ax.set_title(f"{ev.channel} {ev.kind}, {ev.mode}, stick {ev.stick:+.2f}: {ok}",

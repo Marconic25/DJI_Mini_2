@@ -49,6 +49,11 @@ U95 (about 95 %).
 | Parasitic drag area CdA | 0.0038 ± 0.0011 m² |
 | Linear rotor drag | 0.063 ± 0.006 N/(m/s) |
 
+![Electrical power against airspeed, measured points and fitted curve](docs/img/power_curve.png)
+
+The points come straight from the flight, battery voltage times current against airspeed; the
+simulator is not used.
+
 Checks that failed, and are reported as failed:
 
 - The best-endurance speed predicted before the flight was 6.4 m/s. At 10 m/s the aircraft needs
@@ -83,8 +88,12 @@ few seconds, not for 20. Most of the error is heading and a slow drift, probably
 
 ![Stick steps against tolerance bands](docs/img/fidelity_steps.png)
 
-Stick steps of the first model (November flights) against FAA-style tolerance bands. What the
-failures led to, and every later change, are in [calibration](docs/calibration.md).
+Stick steps with the current model (fitted on 24 December) against FAA-style tolerance bands. These
+are 16 steps from November flights, the same ones the first model was tested on, where four failed.
+All 16 pass now, and 50 of 53 steps in those flights. **This is not a validation:** the November
+flights are in the fit, and the wind of each flight was fitted too. On flights kept out of the fit
+there are only 6 clean steps; all pass, which is too few to conclude much. The history of the
+changes is in [calibration](docs/calibration.md).
 
 ## Limits
 

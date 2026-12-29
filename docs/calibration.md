@@ -234,7 +234,7 @@ step.
 | throttle (climb rate) | 8 / 9 | 4 / 4 |
 | yaw (yaw rate) | 5 / 7 | 0 / 1 |
 
-![Stick steps](img/fidelity_steps.png)
+![Stick steps of the first model](img/fidelity_steps_first_model.png)
 
 The failures are informative:
 
